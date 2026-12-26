@@ -583,3 +583,6 @@ impl Context {
         Ok(reply)
     }
 }
+
+#[cfg(feature = "project-journal")]
+pub mod journal;
