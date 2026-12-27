@@ -11,6 +11,8 @@ client controls where it forwards returned results. Opening an application or
 file may start software with its own network behavior. Build/package downloads
 are separate from offline runtime search.
 
+The desktop preview restricts navigation to the local app origin in production. Its WebView2 runtime can generate separate network traffic. The runtime includes Microsoft Defender SmartScreen, which may collect and send information to Microsoft as described in the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement) and [WebView2 privacy documentation](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy). Use the portable CLI and stdio tools for strict offline workloads.
+
 ## MFT and permissions
 
 Ordinary directory scanning uses the current user's access rights. Raw NTFS MFT

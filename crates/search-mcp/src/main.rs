@@ -53,6 +53,30 @@ fn reject(id: Value, code: i64, message: &str) -> Value {
     )
 }
 
+// A live connection may lose grants but never acquire new ones. Drop all
+// observations together, including native views and old change cursors.
+fn apply_revocations(service: &mut SearchService, context: &mut Context) -> bool {
+    let mut active = service.settings();
+    if active.content_roots.is_empty() && active.indexed_drives.is_empty() {
+        return false;
+    }
+    let mut current = search_daemon::Settings::load();
+    current.normalise();
+    let before = (active.content_roots.len(), active.indexed_drives.len());
+    active
+        .content_roots
+        .retain(|root| current.content_roots.contains(root));
+    active
+        .indexed_drives
+        .retain(|drive| current.indexed_drives.contains(drive));
+    if before == (active.content_roots.len(), active.indexed_drives.len()) {
+        return false;
+    }
+    *context = Context::default();
+    *service = SearchService::new(active, search_daemon::UsageIndex::default());
+    true
+}
+
 pub fn main() -> std::process::ExitCode {
     init_tracing();
     let (tx, rx) = mpsc::sync_channel::<(Request, Arc<AtomicBool>, Instant)>(8);
@@ -63,7 +87,7 @@ pub fn main() -> std::process::ExitCode {
         // An MCP client cannot opt into elevated collection or record user preferences.
         settings.index_backend = search_daemon::IndexBackend::Scan;
         settings.usage_ranking = false;
-        let service = SearchService::new(settings, search_daemon::UsageIndex::default());
+        let mut service = SearchService::new(settings, search_daemon::UsageIndex::default());
         let mut context = Context::default();
         for (request, cancel, started) in rx {
             let id = request.id.clone().unwrap_or_default();
@@ -72,7 +96,17 @@ pub fn main() -> std::process::ExitCode {
             let mut response = if stop() {
                 Value::Null
             } else {
-                dispatch(&service, &mut context, &request, &stop)
+                apply_revocations(&mut service, &mut context);
+                let reply = dispatch(&service, &mut context, &request, &stop);
+                if apply_revocations(&mut service, &mut context) {
+                    reject(
+                        id.clone(),
+                        -32003,
+                        "Authorization changed. Retry within the current scope.",
+                    )
+                } else {
+                    reply
+                }
             };
             if timed_out() {
                 response = reject(id.clone(), -32001, "Request timed out")
