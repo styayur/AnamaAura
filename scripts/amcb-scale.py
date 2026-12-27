@@ -54,9 +54,7 @@ with tempfile.TemporaryDirectory(prefix='aura-v2-') as tmp:
             except RuntimeError as e:
                 sample('first_text' if not i else 'warm_text',t)
                 report.setdefault('coverage',[]).append({'error':str(e)})
-                check('coverage_'+str(i), c['visited']==2655 and not c['unreadable'] and not c['deadline'] and c['deduplicated']>0)
-            check('hits_'+str(i),len(r['results'])==10 and all(h['verified'] and h['path'].endswith('.rs') and Path(h['path']).resolve().is_relative_to(root.resolve()) for h in r['results']))
-            check('bounded_' +str(i),False)
+                check('bounded_'+str(i),False)
                 continue
             sample('warm_text' if i else 'first_text',t)
             c=r['coverage']
