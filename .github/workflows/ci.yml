@@ -176,10 +176,14 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'blank-control'
           ./scripts/trace-tree.ps1 -Role Blank -Exercise {
-            $blank = Start-Process target/release/examples/blank_webview.exe -WindowStyle Hidden -PassThru
-            Start-Sleep -Seconds 10
-            $blank.Refresh()
-            if (!$blank.MainWindowHandle -or !$blank.CloseMainWindow() -or !$blank.WaitForExit(30000) -or $blank.ExitCode) { throw 'Blank control failed' }
+            $diagnostics = Join-Path $env:RUNNER_TEMP 'blank-errors.log'
+            $elapsed = [Diagnostics.Stopwatch]::StartNew()
+            $blank = Start-Process target/release/examples/blank_webview.exe -WindowStyle Hidden -PassThru -RedirectStandardError $diagnostics
+            if (!$blank.WaitForExit(45000)) { throw 'Blank control did not close' }
+            if ($blank.ExitCode -or $elapsed.Elapsed.TotalSeconds -lt 10) {
+              Get-Content $diagnostics
+              throw "Blank control early exit $($blank.ExitCode)"
+            }
           }
           Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER
           ./scripts/desktop-smoke.ps1

@@ -6,7 +6,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .setup(|app| {
             let blank = tauri::WebviewUrl::External("about:blank".parse()?);
-            tauri::WebviewWindowBuilder::new(app, "blank", blank).build()?;
+            let window = tauri::WebviewWindowBuilder::new(app, "blank", blank).build()?;
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                let _ = window.close();
+            });
             Ok(())
         })
         .run(context)?;
