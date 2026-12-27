@@ -74,12 +74,23 @@ jobs:
           npm run typecheck --prefix apps/desktop
           python -X utf8 scripts/windows-notices.py
 
+      - name: Compare planner against linear search on one million records
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo run --release --locked -p lce-benchmarks --example planner_probe -- 1000000 | Tee-Object -FilePath planner.csv
+          $rows = @(Import-Csv planner.csv)
+          if ($rows.Count -ne 8 -or ($rows | Where-Object { $_.correct -ne 'true' -or !($_.p95_ms) -or [double]$_.p95_ms -gt 30 })) {
+            throw 'Planner regression'
+          }
+
       - name: Build desktop preview with notices and an installed WebView2 runtime
         working-directory: apps/desktop
         run: |
           Copy-Item ../../target/desktop-NOTICES.txt src-tauri/desktop-NOTICES.txt
           '{"bundle":{"resources":["desktop-NOTICES.txt"],"windows":{"webviewInstallMode":{"type":"skip"}}}}' | Set-Content -Encoding utf8NoBOM src-tauri/preview.json
-          npm run tauri:build -- --config src-tauri/preview.json
+          $config = Join-Path $PWD 'src-tauri/preview.json'
+          npm run tauri:build -- --config $config
 
       - name: Verify native binaries
         shell: pwsh
@@ -137,6 +148,7 @@ jobs:
             release-assets/*
             preview-assets/*
             release-identity.json
+            planner.csv
           if-no-files-found: error
 
   publish:

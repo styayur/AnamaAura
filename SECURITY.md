@@ -11,4 +11,4 @@ reproduction without private paths or credentials. Do not put sensitive
 reproductions in a public issue. If private reporting is unavailable, open a
 non-sensitive issue asking the maintainer for a private contact channel.
 
-The published release is v0.2.0. AnamaAura v0.3.0 remains under development.
+See [Latest](https://github.com/styayur/AnamaAura/releases/latest) for the current stable release. Desktop previews use WebView2 and may generate runtime network traffic. Use the portable tools for strict offline workloads.
