@@ -356,8 +356,17 @@ impl Context {
             .as_millis() as u64;
         let at = self.history.back().map_or(now, |(n, _, _)| now.max(n + 1));
         let scope = service.settings().content_roots;
-        let snap = if method == "search_content" {
-            self.catalog.refresh(&scope, &stop)
+        let mut snap = if method == "search_content" {
+            let query = args["query"].as_str().unwrap_or("");
+            if query.trim().is_empty()
+                || (args["mode"] == "literal" && query.contains(['\r', '\n']))
+            {
+                return Err("invalid-query");
+            }
+            self.catalog
+                .refresh_filtered(&scope, args["extension"].as_str(), &|| {
+                    stop() || start.elapsed() >= Duration::from_secs(7)
+                })
         } else {
             Catalog::metadata(&scope, &stop)
         };
@@ -368,12 +377,19 @@ impl Context {
         let kind = args["kind"].as_str().unwrap_or("");
         let mut warnings = vec![];
         let mut reply = if method == "search_content" {
-            if query.trim().is_empty() {
-                return Err("invalid-query");
+            snap.report.deadline = start.elapsed() >= Duration::from_secs(7);
+            snap.report.truncated |= snap.report.deadline;
+            if snap.report.truncated {
+                warnings.push("partial-content-coverage");
             }
-            let hits = self
-                .catalog
-                .search(query, args["extension"].as_str(), &stop);
+            let extension = args["extension"].as_str();
+            let hits = match args["mode"].as_str().unwrap_or("terms") {
+                "terms" => self.catalog.search(query, extension, &stop),
+                "literal" if !query.contains(['\r', '\n']) => {
+                    self.catalog.search_literal(query, extension, &stop)
+                }
+                _ => return Err("invalid-query"),
+            };
             page(
                 hits.into_iter().map(|hit| {
                     let mut v = json!(hit);

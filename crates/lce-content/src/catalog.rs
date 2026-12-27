@@ -3,15 +3,21 @@ use crate::tokenize;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Serialize;
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fs::File,
     io::Read,
-    os::windows::{ffi::OsStrExt, fs::MetadataExt, io::AsRawHandle},
+    os::windows::{
+        ffi::OsStrExt,
+        fs::{MetadataExt, OpenOptionsExt},
+        io::AsRawHandle,
+    },
     path::{Component, Path, PathBuf, Prefix},
+    sync::Arc,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     GetDriveTypeW, GetFileInformationByHandle, GetFinalPathNameByHandleW, GetLongPathNameW,
-    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT,
+    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
 const FILE_LIMIT: u64 = 512 * 1024;
@@ -27,7 +33,10 @@ pub struct Coverage {
     pub unreadable: usize,
     pub bytes: u64,
     pub tokens: usize,
+    pub deadline: bool,
     pub truncated: bool,
+    pub filtered: usize,
+    pub deduplicated: usize,
     pub updated: usize,
     pub removed: usize,
 }
@@ -47,13 +56,13 @@ pub struct Snapshot {
 }
 #[derive(Debug)]
 struct Text {
-    body: String,
+    body: Arc<str>,
     terms: BTreeSet<String>,
     count: usize,
 }
 #[derive(Default, Debug)]
 pub struct Catalog {
-    docs: BTreeMap<PathBuf, Text>,
+    docs: BTreeMap<PathBuf, Arc<Text>>,
 }
 #[derive(Debug, Serialize)]
 pub struct Match<'a> {
@@ -182,14 +191,22 @@ fn safe_root(path: &Path) -> Option<PathBuf> {
 
 // Verify the opened handle, including the final path and hardlink count, before reading.
 // Re-opening after this check would let a rename redirect a verified read.
-fn read(path: &Path, max: u64) -> Option<Vec<u8>> {
-    let file = File::open(path).ok()?;
+fn verified(path: &Path, directory: bool) -> Option<File> {
+    let mut options = File::options();
+    options
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE);
+    let file = options.open(path).ok()?;
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     let mut name = vec![0u16; path.as_os_str().len().min(32767) + 2];
     let h = file.as_raw_handle();
     // SAFETY: file owns a live handle; both outputs point to writable storage.
     let len = unsafe {
-        if GetFileInformationByHandle(h, &mut info) == 0 || info.nNumberOfLinks != 1 {
+        if GetFileInformationByHandle(h, &mut info) == 0
+            || (!directory && info.nNumberOfLinks != 1)
+            || info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        {
             return None;
         }
         GetFinalPathNameByHandleW(h, name.as_mut_ptr(), name.len() as u32, 0) as usize
@@ -197,6 +214,10 @@ fn read(path: &Path, max: u64) -> Option<Vec<u8>> {
     if len == 0 || len >= name.len() || Path::new(&String::from_utf16(&name[..len]).ok()?) != path {
         return None;
     }
+    Some(file)
+}
+fn read(path: &Path, max: u64) -> Option<Vec<u8>> {
+    let file = verified(path, false)?;
     let mut bytes = Vec::new();
     file.take(max + 1).read_to_end(&mut bytes).ok()?;
     (bytes.len() as u64 <= max).then_some(bytes)
@@ -305,16 +326,136 @@ fn eligible(path: &Path) -> bool {
             | "gradle"
     )
 }
+fn matches_extension(path: &Path, extension: Option<&str>) -> bool {
+    extension.is_none_or(|e| {
+        path.extension()
+            .is_some_and(|s| s.eq_ignore_ascii_case(e.trim_start_matches('.')))
+    })
+}
+
+// Reserve the byte budget before issuing reads. Finish a bounded batch in
+// parallel, then admit documents in walk order regardless of completion order.
+fn load_batch(entries: &[&Entry]) -> Vec<Option<Vec<u8>>> {
+    let mut loaded = vec![None; entries.len()];
+    let width = if entries.len() < 16 { 1 } else { 8 };
+    let chunk = entries.len().div_ceil(width);
+    std::thread::scope(|scope| {
+        for (n, group) in loaded.chunks_mut(chunk).enumerate() {
+            let fill = move || {
+                for (slot, e) in group.iter_mut().zip(&entries[n * chunk..]) {
+                    *slot = read(&e.path, e.bytes);
+                }
+            };
+            if width == 1 {
+                let mut fill = fill;
+                fill();
+            } else {
+                // A failed spawn leaves its group unreadable.
+                let _ = std::thread::Builder::new().spawn_scoped(scope, fill);
+            }
+        }
+    });
+    loaded
+}
+
 impl Catalog {
     pub fn refresh(&mut self, roots: &[PathBuf], stop: &dyn Fn() -> bool) -> Snapshot {
-        self.scan(roots, stop, true)
+        self.refresh_filtered(roots, None, stop)
+    }
+    pub fn refresh_filtered(
+        &mut self,
+        roots: &[PathBuf],
+        extension: Option<&str>,
+        stop: &dyn Fn() -> bool,
+    ) -> Snapshot {
+        let mut snap = Self::metadata(roots, stop);
+        let mut keep = HashSet::new();
+        let mut shared = HashMap::<Arc<str>, Arc<Text>>::new();
+        let report = &mut snap.report;
+        let mut candidates = snap.entries.iter().filter(|e| !e.directory && !e.git);
+        loop {
+            let mut batch = Vec::new();
+            let mut reserved = report.bytes;
+            for e in candidates.by_ref() {
+                if stop() || keep.len() >= DOC_LIMIT || report.tokens >= TOKEN_LIMIT {
+                    report.truncated = true;
+                    break;
+                }
+                if !eligible(&e.path) || e.bytes > FILE_LIMIT {
+                    report.excluded += 1;
+                } else if !matches_extension(&e.path, extension) {
+                    report.filtered += 1;
+                } else if reserved + e.bytes > BYTE_LIMIT {
+                    report.truncated = true;
+                } else {
+                    batch.push(e);
+                    reserved += e.bytes;
+                    if batch.len() == 64 || reserved - report.bytes >= 1024 * 1024 {
+                        break;
+                    }
+                }
+            }
+            if batch.is_empty() || stop() {
+                break;
+            }
+            let loaded = load_batch(&batch);
+            for (e, bytes) in batch.into_iter().zip(loaded) {
+                let Some(bytes) = bytes else {
+                    report.unreadable += 1;
+                    continue;
+                };
+                report.bytes += bytes.len() as u64;
+                if stop() || keep.len() >= DOC_LIMIT || report.tokens >= TOKEN_LIMIT {
+                    report.truncated = true;
+                    continue;
+                }
+                let Some(body) = decode(&bytes) else {
+                    report.excluded += 1;
+                    continue;
+                };
+                // Never reuse by path, timestamp or hash alone. Every path
+                // must still pass the handle check and exact decoded text comparison.
+                let previous = self.docs.get(&e.path).filter(|d| *d.body == body);
+                let doc = if let Some(doc) = shared.get(body.as_str()) {
+                    report.deduplicated += 1;
+                    doc.clone()
+                } else if let Some(doc) = previous {
+                    doc.clone()
+                } else {
+                    if sensitive(&body) {
+                        report.excluded += 1;
+                        continue;
+                    }
+                    let Some(tokens) =
+                        crate::token::tokenize_with_limit(&body, TOKEN_LIMIT - report.tokens)
+                    else {
+                        report.truncated = true;
+                        continue;
+                    };
+                    Arc::new(Text {
+                        body: body.into(),
+                        count: tokens.len(),
+                        terms: tokens.into_iter().collect(),
+                    })
+                };
+                if report.tokens + doc.count > TOKEN_LIMIT {
+                    report.truncated = true;
+                    continue;
+                }
+                report.tokens += doc.count;
+                report.updated += usize::from(previous.is_none());
+                shared.insert(doc.body.clone(), doc.clone());
+                self.docs.insert(e.path.clone(), doc);
+                keep.insert(e.path.clone());
+            }
+        }
+        report.truncated |= stop();
+        report.removed = self.docs.len().saturating_sub(keep.len());
+        self.docs.retain(|k, _| keep.contains(k));
+        snap
     }
     pub fn metadata(roots: &[PathBuf], stop: &dyn Fn() -> bool) -> Snapshot {
-        Self::default().scan(roots, stop, false)
-    }
-    fn scan(&mut self, roots: &[PathBuf], stop: &dyn Fn() -> bool, read_text: bool) -> Snapshot {
         let mut snap = Snapshot::default();
-        let mut keep = HashSet::new();
         for root in roots.iter().take(16) {
             if stop() {
                 snap.report.truncated = true;
@@ -333,33 +474,21 @@ impl Catalog {
                 continue;
             }
             snap.roots.push(root.clone());
-            self.walk(
-                &root,
-                &mut Vec::new(),
-                &mut snap,
-                &mut keep,
-                stop,
-                read_text,
-            );
+            Self::walk(&root, &mut Vec::new(), &mut snap, stop);
         }
         snap.report.truncated |= roots.len() > 16;
-        snap.report.removed = self.docs.len().saturating_sub(keep.len());
-        self.docs.retain(|k, _| keep.contains(k));
         snap
     }
-    fn walk(
-        &mut self,
-        dir: &Path,
-        stack: &mut Vec<Gitignore>,
-        snap: &mut Snapshot,
-        keep: &mut HashSet<PathBuf>,
-        stop: &dyn Fn() -> bool,
-        read_text: bool,
-    ) {
+    fn walk(dir: &Path, stack: &mut Vec<Gitignore>, snap: &mut Snapshot, stop: &dyn Fn() -> bool) {
         if stack.len() >= 24 || stop() {
             snap.report.truncated = true;
             return;
         }
+        // Keep this directory pinned against replacement during enumeration.
+        let Some(_guard) = verified(dir, true) else {
+            snap.report.unreadable += 1;
+            return;
+        };
         let Some(ignore) = rules(dir) else {
             snap.report.unreadable += 1;
             return;
@@ -426,60 +555,8 @@ impl Catalog {
                 continue;
             }
             if m.is_dir() {
-                self.walk(&path, stack, snap, keep, stop, read_text);
-                continue;
+                Self::walk(&path, stack, snap, stop);
             }
-            if !read_text {
-                continue;
-            }
-            if !m.is_file() || !eligible(&path) || m.len() > FILE_LIMIT {
-                snap.report.excluded += 1;
-                continue;
-            }
-            if keep.len() >= DOC_LIMIT
-                || snap.report.bytes + m.len() > BYTE_LIMIT
-                || snap.report.tokens >= TOKEN_LIMIT
-            {
-                snap.report.truncated = true;
-                continue;
-            }
-            let Some(bytes) = read(&path, m.len()) else {
-                snap.report.unreadable += 1;
-                continue;
-            };
-            snap.report.bytes += bytes.len() as u64;
-            let Some(body) = decode(&bytes) else {
-                snap.report.excluded += 1;
-                continue;
-            };
-            if self.docs.get(&path).is_none_or(|doc| doc.body != body) {
-                if sensitive(&body) {
-                    snap.report.excluded += 1;
-                    continue;
-                }
-                let tokens = tokenize(&body);
-                let count = tokens.len();
-                if snap.report.tokens + count > TOKEN_LIMIT {
-                    snap.report.truncated = true;
-                    continue;
-                }
-                self.docs.insert(
-                    path.clone(),
-                    Text {
-                        body,
-                        terms: tokens.into_iter().collect(),
-                        count,
-                    },
-                );
-                snap.report.updated += 1;
-            }
-            let count = self.docs[&path].count;
-            if snap.report.tokens + count > TOKEN_LIMIT {
-                snap.report.truncated = true;
-                continue;
-            }
-            snap.report.tokens += count;
-            keep.insert(path);
         }
         stack.pop();
     }
@@ -492,6 +569,29 @@ impl Catalog {
         extension: Option<&str>,
         stop: &dyn Fn() -> bool,
     ) -> Vec<Match<'_>> {
+        self.find(query, extension, stop, false)
+    }
+
+    /// Case-sensitive substring within one line of an authorized document.
+    pub fn search_literal(
+        &self,
+        query: &str,
+        extension: Option<&str>,
+        stop: &dyn Fn() -> bool,
+    ) -> Vec<Match<'_>> {
+        if query.trim().is_empty() || query.contains(['\r', '\n']) {
+            return Vec::new();
+        }
+        self.find(query, extension, stop, true)
+    }
+
+    fn find(
+        &self,
+        query: &str,
+        extension: Option<&str>,
+        stop: &dyn Fn() -> bool,
+        literal: bool,
+    ) -> Vec<Match<'_>> {
         let terms: BTreeSet<_> = tokenize(query).into_iter().collect();
         let mut out = Vec::new();
         let mut seen = HashSet::new();
@@ -499,24 +599,33 @@ impl Catalog {
             if stop() {
                 break;
             }
-            if extension.is_some_and(|e| {
-                !path
-                    .extension()
-                    .is_some_and(|s| s.eq_ignore_ascii_case(e.trim_start_matches('.')))
-            }) {
+            if !matches_extension(path, extension) {
                 continue;
             }
-            let score = terms
-                .iter()
-                .filter(|term| doc.terms.contains(*term))
-                .count();
+            let score = if literal {
+                usize::from(doc.body.contains(query))
+            } else {
+                terms
+                    .iter()
+                    .filter(|term| doc.terms.contains(*term))
+                    .count()
+            };
             if score == 0 || !seen.insert(&doc.body) {
                 continue;
             }
             for (n, line) in doc.body.lines().enumerate() {
-                if let Some(word) = tokenize(line).into_iter().find(|t| terms.contains(t)) {
-                    let lower = line.to_lowercase();
-                    let pos = lower.find(&word).map_or(0, |i| lower[..i].chars().count());
+                let position = if literal {
+                    line.find(query).map(|i| line[..i].chars().count())
+                } else {
+                    tokenize(line)
+                        .into_iter()
+                        .find(|t| terms.contains(t))
+                        .map(|word| {
+                            let lower = line.to_lowercase();
+                            lower.find(&word).map_or(0, |i| lower[..i].chars().count())
+                        })
+                };
+                if let Some(pos) = position {
                     out.push(Match {
                         path,
                         line: n + 1,
@@ -541,6 +650,31 @@ impl Catalog {
 mod tests {
     use super::*;
     use std::fs;
+    #[test]
+    fn literal_queries_require_the_entire_string_on_one_line() {
+        let mut catalog = Catalog::default();
+        let body = format!("file provider\n{}FileProvider::new()", "索".repeat(100));
+        let tokens = tokenize(&body);
+        let text = Text {
+            body: body.into(),
+            count: tokens.len(),
+            terms: tokens.into_iter().collect(),
+        };
+        catalog
+            .docs
+            .insert(PathBuf::from("example.rs"), Arc::new(text));
+        let stop = || false;
+        assert_eq!(catalog.search("FileProvider", None, &stop)[0].line, 1);
+        let hits = catalog.search_literal("FileProvider::new", Some("rs"), &stop);
+        assert_eq!(hits[0].line, 2);
+        assert!(hits[0].snippet.contains("FileProvider::new"));
+        for q in ["fileProvider", "ProviderX", "provider\n索", ""] {
+            assert!(catalog.search_literal(q, None, &stop).is_empty());
+        }
+        assert!(catalog.search_literal("::", Some("py"), &stop).is_empty());
+        assert!(catalog.search_literal("::", None, &|| true).is_empty());
+        assert_eq!(catalog.search_literal("::", None, &stop).len(), 1);
+    }
     #[test]
     fn scoped_updates_are_verified_and_revocable() {
         let base = std::env::temp_dir().join(format!("aura-catalog-{}", std::process::id()));
@@ -575,10 +709,26 @@ mod tests {
         assert_eq!(idx.search("index", Some("rs"), &stop)[0].line, 2);
         assert!(idx.search("index", Some("py"), &stop).is_empty());
         assert!(idx.search("outside", None, &stop).is_empty());
+        assert!(idx.search_literal("outside", None, &stop).is_empty());
         assert_eq!(idx.refresh(&roots, &stop).report.updated, 0);
+        let alias = base.join("now-linked.rs");
+        fs::hard_link(&text, &alias).unwrap();
+        assert!(idx.refresh(&roots, &stop).report.unreadable > 0);
+        assert!(idx.search_literal("describeIndex", None, &stop).is_empty());
+        fs::remove_file(&alias).unwrap();
+        assert_eq!(idx.refresh(&roots, &stop).report.updated, 1);
         fs::write(&text, "one\nfn describeOther() {}").unwrap();
         assert_eq!(idx.refresh(&roots, &stop).report.updated, 1);
         assert!(idx.search("index", None, &stop).is_empty());
+        let duplicate = root.join("second.rs");
+        fs::copy(&text, &duplicate).unwrap();
+        let subset = idx.refresh_filtered(&roots, Some(".RS"), &stop);
+        assert_eq!(subset.report.deduplicated, 1);
+        assert_eq!(subset.report.filtered, 3);
+        assert_eq!(idx.documents(), 2);
+        assert_eq!(idx.search_literal("describeOther", None, &stop).len(), 1);
+        fs::remove_file(duplicate).unwrap();
+        assert_eq!(idx.refresh(&roots, &stop).report.removed, 1);
         fs::remove_file(text).unwrap();
         assert_eq!(idx.refresh(&roots, &stop).report.removed, 1);
         assert_eq!(idx.refresh(&[], &stop).report.removed, 1);
