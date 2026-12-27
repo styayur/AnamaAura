@@ -40,7 +40,15 @@ Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
             if ($translated -and $inputReady) { break }
         }
         if (!$translated -or !$inputReady) { throw "Missing localized project tab ($translated) or search field ($inputReady)" }
-        $projectTab.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        # WebView2 exposes aria-pressed buttons through the toggle pattern.
+        $pattern = $null
+        if ($projectTab.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
+            $pattern.Toggle()
+        } elseif ($projectTab.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+            $pattern.Invoke()
+        } else {
+            throw "Project button has no action. Patterns $($projectTab.GetSupportedPatterns().ProgrammaticName)"
+        }
         $expected = (Get-Content apps/desktop/src/i18n/zh-CN.json -Encoding UTF8 -Raw | ConvertFrom-Json).'aura.empty'
         $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $expected)
         $scope = [System.Windows.Automation.TreeScope]::Descendants
