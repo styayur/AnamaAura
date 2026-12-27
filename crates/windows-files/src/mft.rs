@@ -80,7 +80,7 @@ pub struct ReadUsnJournalDataV0 {
     pub reason_mask: u32,
     /// Whether to only return records on close.
     pub return_only_on_close: u32,
-    /// Timeout in 100 ns units.
+    /// Timeout in seconds for synchronous FSCTL_READ_USN_JOURNAL.
     pub timeout: u64,
     /// Bytes to wait for before returning.
     pub bytes_to_wait_for: u64,
@@ -824,7 +824,7 @@ fn read_volume_journal(
         start_usn,
         usn_journal_id: journal.usn_journal_id,
         timeout: if options.wait {
-            options.timeout_ms.saturating_mul(10_000)
+            options.timeout_ms.div_ceil(1_000).max(1)
         } else {
             0
         },
@@ -885,6 +885,8 @@ fn read_volume_journal(
         }
         next_usn = next as i64;
         request.start_usn = next_usn;
+        // Block at most once. Only drain already available records after that.
+        request.bytes_to_wait_for = 0;
         if reads >= options.max_reads {
             break;
         }
@@ -946,7 +948,7 @@ pub fn apply_journal_batch(
     let mut report = UpdateReport::default();
 
     for volume in &batch.volumes {
-        let applied = store.apply_batch(&volume.mutations);
+        let applied = store.apply_scoped(Some(volume.drive), &volume.mutations);
         report.examined += volume.examined;
         report.applied.merge(&applied);
 
