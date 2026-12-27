@@ -86,7 +86,7 @@
   "settings.rebuildIndex": "Rebuild index",
   "settings.resetUsage": "Reset usage history",
   "settings.close": "Close",
-  "settings.about.body": "Offline-first local search. No telemetry, no account, no network.",
+  "settings.about.body": "Local search requires no account and collects no telemetry. WebView2 in this desktop preview may connect externally. Use the portable CLI or MCP for strict offline use.",
   "settings.about.version": "Version {version}",
   "providers.title": "Providers",
   "providers.scope.live": "live",
