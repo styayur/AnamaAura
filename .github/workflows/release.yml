@@ -28,7 +28,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
-          components: rustfmt, clippy
+          components: rustfmt, clippy, rust-docs
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # originally v7, v7.2.0
         with:
@@ -87,10 +87,19 @@ jobs:
       - name: Build desktop preview with notices and an installed WebView2 runtime
         working-directory: apps/desktop
         run: |
-          Copy-Item ../../target/desktop-NOTICES.txt src-tauri/desktop-NOTICES.txt
-          '{"bundle":{"resources":["desktop-NOTICES.txt"],"windows":{"webviewInstallMode":{"type":"skip"}}}}' | Set-Content -Encoding utf8NoBOM src-tauri/preview.json
+          Copy-Item ../../target/desktop-NOTICES.txt,../../target/rust-COPYRIGHT-library.html src-tauri/
+          '{"bundle":{"resources":["desktop-NOTICES.txt","rust-COPYRIGHT-library.html"],"windows":{"webviewInstallMode":{"type":"skip"}}}}' | Set-Content -Encoding utf8NoBOM src-tauri/preview.json
           $config = Join-Path $PWD 'src-tauri/preview.json'
           npm run tauri:build -- --config $config
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tools = Join-Path $env:LOCALAPPDATA 'tauri'
+          $nsis = Get-FileHash "$tools\NSIS\makensis.exe"
+          $plugin = Get-FileHash "$tools\NSIS\Plugins\x86-unicode\additional\nsis_tauri_utils.dll"
+          Write-Output "NSIS $($nsis.Hash) plugin $($plugin.Hash)"
+          if ('4ec390d0f96f9728507fbc2f4e91311dd90bfc6c8ddfe2159357b3651ae151c0' -ne $nsis.Hash -or
+              '5ba143b5db4a87d32d6e7802e033330aae56cbceabe0d1e3ba41948385ad4709' -ne $plugin.Hash) {
+            throw 'Reconcile installer components with their third-party notices'
+          }
 
       - name: Verify native binaries
         shell: pwsh
@@ -116,7 +125,7 @@ jobs:
           foreach ($exe in 'anamaaura','anamaaura-mcp','localsearch','localsearch-mcp','lce-index-service') {
             Copy-Item "target/release/$exe.exe" $stage.FullName
           }
-          Copy-Item README.md,README.zh-CN.md,LICENSE,SECURITY.md,THIRD_PARTY_LICENSES.md,target/portable-NOTICES.txt $stage.FullName
+          Copy-Item README.md,README.zh-CN.md,LICENSE,SECURITY.md,THIRD_PARTY_LICENSES.md,target/portable-NOTICES.txt,target/rust-COPYRIGHT-library.html $stage.FullName
           foreach ($readme in 'README.md','README.zh-CN.md') {
             $path = Join-Path $stage.FullName $readme
             $doc = Get-Content $path -Raw

@@ -20,10 +20,10 @@ def inventory(name, packages, desktop=False):
     manifest = []
     texts = {}
 
-    def add(manager, package, version, license_id, folder, url):
+    def add(manager, package, version, license_id, folder, url, supplements=()):
         key = f"{package}@{version}"
-        files = {}
-        for path in sorted(folder.iterdir()):
+        files = {SUPPLEMENT / f: url for f in supplements}
+        for path in sorted(folder.iterdir()) if folder else ():
             if path.is_file() and path.name.lower().startswith(
                     ("license", "licence", "copying", "notice", "copyright", "unlicense")):
                 files[path] = url
@@ -39,11 +39,18 @@ def inventory(name, packages, desktop=False):
             references.append(dict(file=path.name, sha256=digest, source=source))
         manifest.append(dict(manager=manager, package=key, license=license_id, source=url, notices=references))
 
+    loader_verified = False
     for pkg in metadata["packages"]:
         key = pkg["name"], "v" + pkg["version"]
         if key not in resolved:
             continue
         resolved.remove(key)
+        if desktop and key[0] == "webview2-com-sys":
+            loader = Path(pkg["manifest_path"]).parent / "x64/WebView2LoaderStatic.lib"
+            expected = "89c6b872783b8f6c3cedbff618adb42082d455c615453ae10cfc753f1e8f25d8"
+            if hashlib.sha256(loader.read_bytes()).hexdigest() != expected:
+                raise ValueError("Reconcile WebView2Loader notices against the new SDK")
+            loader_verified = True
         if pkg["source"]:
             add("cargo", pkg["name"], pkg["version"], pkg["license"],
                 Path(pkg["manifest_path"]).parent,
@@ -51,6 +58,21 @@ def inventory(name, packages, desktop=False):
     if resolved:
         raise ValueError(f"Missing dependency metadata {resolved}")
     if desktop:
+        if not loader_verified:
+            raise ValueError("Missing WebView2 loader")
+        native = [
+            ("WebView2LoaderStatic.lib", "1.0.3800.47", "BSD-3-Clause",
+             "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47",
+             ["WebView2Loader-LICENSE.txt", "WebView2Loader-NOTICE.txt"]),
+            ("NSIS", "3.13", "Zlib, bzip2, CPL-1.0 with LZMA exception",
+             "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip",
+             ["nsis-COPYING.txt"]),
+            ("nsis_tauri_utils.dll", "0.5.3", "Apache-2.0 OR MIT",
+             "https://github.com/tauri-apps/nsis-tauri-utils/tree/13d9edd27b69310e108d6fbd49f90992f8a05390",
+             ["nsis-tauri-utils-LICENSE_APACHE-2.0.txt", "nsis-tauri-utils-LICENSE_MIT.txt"]),
+        ]
+        for component, version, license_id, url, files in native:
+            add("native", component, version, license_id, None, url, files)
         root = Path("apps/desktop")
         lock = json.loads((root / "package-lock.json").read_bytes())
         for key, pkg in lock["packages"].items():
@@ -61,6 +83,7 @@ def inventory(name, packages, desktop=False):
     content = [Path("THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8"),
                f"Source https://github.com/styayur/AnamaAura/tree/{source}",
                f"{name} Windows x64, including build dependencies. Notice references use SHA-256.",
+               f"{compiler}. See rust-COPYRIGHT-library.html for the Rust standard library.",
                json.dumps(manifest, ensure_ascii=False, indent=2)]
     for digest, body in sorted(texts.items()):
         content.extend([digest, body])
@@ -70,6 +93,11 @@ def inventory(name, packages, desktop=False):
     print(output, len(manifest), "components", len(texts), "distinct texts")
 
 
+compiler = subprocess.check_output(["rustc", "-V"], text=True).strip()
+sysroot = Path(subprocess.check_output(["rustc", "--print", "sysroot"], text=True).strip())
+copyrights = sysroot / "share/doc/rust/COPYRIGHT-library.html"
+Path("target").mkdir(exist_ok=True)
+Path("target/rust-COPYRIGHT-library.html").write_bytes(copyrights.read_bytes())
 metadata = json.loads(cargo("metadata", "--format-version", "1", "--filter-platform", TARGET))
 inventory("portable", ["search-cli", "search-mcp", "index-service"])
 inventory("desktop", ["anamaaura-desktop"], desktop=True)

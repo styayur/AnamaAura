@@ -15,8 +15,8 @@ if ($bundle.Count -ne 1) { throw 'Expected one new installer' }
 $setup = Start-Process -FilePath $bundle[0].FullName -ArgumentList "/S /D=$installDir" -WindowStyle Hidden -PassThru
 if (!$setup.WaitForExit(120000) -or $setup.ExitCode) { throw 'Install failed' }
 if ($env:AURA_CHECK_NOTICES -eq '1') {
-    foreach ($file in 'desktop-NOTICES.txt','anamaaura-desktop.exe') {
-        $built = if ($file -eq 'desktop-NOTICES.txt') { "target\$file" } else { "target\release\$file" }
+    foreach ($file in 'desktop-NOTICES.txt','rust-COPYRIGHT-library.html','anamaaura-desktop.exe') {
+        $built = if ($file -ne 'anamaaura-desktop.exe') { "target\$file" } else { "target\release\$file" }
         if ((Get-FileHash "$installDir\$file").Hash -ne (Get-FileHash $built).Hash) { throw "Installed $file mismatch" }
     }
 }

@@ -19,7 +19,10 @@ digest and lists the upstream source archive or pinned license source. The
 MPL-covered project source is available at the matching tag in
 https://github.com/styayur/AnamaAura. Third-party MPL source archives are
 linked alongside their notices. WebView2 is a separately licensed Microsoft
-runtime. The desktop preview uses the installed runtime.
+runtime. The desktop preview uses the installed runtime. Its notices include
+the statically linked Microsoft WebView2 loader and the NSIS installer tools.
+The Windows workflow checks these inputs against the versions listed.
+Both packages include rust-COPYRIGHT-library.html from the build toolchain.
 
 Renovate and zvec-grep were design references, not framework dependencies. No
 upstream implementation was copied or bundled in the planner upgrade. There
