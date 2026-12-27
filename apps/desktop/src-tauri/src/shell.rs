@@ -237,7 +237,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(
-            tauri::plugin::Builder::new("local-navigation")
+            tauri::plugin::Builder::<_, ()>::new("local-navigation")
                 .on_navigation(|_, url| {
                     matches!(
                         url.origin().ascii_serialization().as_str(),
