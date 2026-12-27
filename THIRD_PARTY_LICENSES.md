@@ -12,9 +12,17 @@ versions retain any permissions already granted under their own terms. This
 alignment does not relicense dependencies or retroactively change releases.
 
 Cargo.lock and the desktop package lockfile record the dependency inventory.
-Dependencies retain their own licenses. This document is not a complete
-installer notice bundle: review the exact linked/shipped components, upstream
-notices and source obligations before distributing a release artifact.
+Dependencies retain their own licenses. The Windows packaging job produces portable-NOTICES.txt and desktop-NOTICES.txt
+from the locked Windows dependency trees and frontend packages. These include
+build dependencies conservatively. Each entry references its license text by
+digest and lists the upstream source archive or pinned license source. The
+MPL-covered project source is available at the matching tag in
+https://github.com/styayur/AnamaAura. Third-party MPL source archives are
+linked alongside their notices. WebView2 is a separately licensed Microsoft
+runtime. The desktop preview uses the installed runtime. Its notices include
+the statically linked Microsoft WebView2 loader and the NSIS installer tools.
+The Windows workflow checks these inputs against the versions listed.
+Both packages include rust-COPYRIGHT-library.html from the build toolchain.
 
 Renovate and zvec-grep were design references, not framework dependencies. No
 upstream implementation was copied or bundled in the planner upgrade. There

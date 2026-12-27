@@ -35,7 +35,7 @@
     "targets": ["nsis"],
     "category": "Utility",
     "shortDescription": "A local-first machine context engine for AI agents.",
-    "longDescription": "AnamaAura compiles natural language or the Local Search DSL into a structured query, then answers it from a deterministic Rust search core. No network, no telemetry, no model on the hot path.",
+    "longDescription": "AnamaAura compiles natural language or the Local Search DSL into a structured query, then answers it from a deterministic Rust search core. Desktop preview requires WebView2, whose runtime may connect externally. Use the portable CLI or MCP for strict offline use.",
     "copyright": "MPL-2.0",
     "icon": [
       "icons/32x32.png",

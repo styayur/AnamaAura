@@ -86,7 +86,7 @@
   "settings.rebuildIndex": "重建索引",
   "settings.resetUsage": "清空使用记录",
   "settings.close": "关闭",
-  "settings.about.body": "离线优先的本地搜索。没有遥测、不需要账号、不访问网络。",
+  "settings.about.body": "本地搜索无需账号，应用不收集遥测。桌面预览版的 WebView2 运行时可能联网。严格离线时请用便携版 CLI 或 MCP。",
   "settings.about.version": "版本 {version}",
   "providers.title": "数据源",
   "providers.scope.live": "实时",

@@ -4,7 +4,11 @@
 
 [简体中文](README.zh-CN.md) · [Guide](docs/README.md) · [Windows downloads](https://github.com/styayur/AnamaAura/releases/latest) · [Project site](https://styayur.github.io/AnamaAura/)
 
-**v0.3.0 Anamorphosis is in development.** The published [v0.2.0 Windows packages](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) use the Local Context Engine name. Verify their SHA256SUMS.txt before running. In that older release an empty drive list scans all fixed drives. Review the scope before using it.
+**v0.3.0 Anamorphosis** · Check [Latest](https://github.com/styayur/AnamaAura/releases/latest) for the published version. The published [v0.2.0 Windows packages](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) use the Local Context Engine name. Verify their SHA256SUMS.txt before running. In that older release an empty drive list scans all fixed drives. Review the scope before using it.
+
+For a strict offline workflow, use the portable CLI and stdio MCP. The desktop preview depends on WebView2, whose child processes can connect externally. [Privacy details](docs/SECURITY.md) · [Release history](https://github.com/styayur/AnamaAura/releases)
+
+For case-sensitive text on a single line, use `search_content` with `{"query":"FileProvider","mode":"literal","extension":"rs"}`. Check coverage before interpreting an empty page. Restart MCP to add access. Removed grants invalidate observations on the next request.
 
 ## Build on Windows x64
 

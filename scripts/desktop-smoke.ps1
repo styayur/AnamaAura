@@ -14,6 +14,12 @@ $bundle = @(Get-ChildItem target/release/bundle/nsis -Filter '*setup.exe')
 if ($bundle.Count -ne 1) { throw 'Expected one new installer' }
 $setup = Start-Process -FilePath $bundle[0].FullName -ArgumentList "/S /D=$installDir" -WindowStyle Hidden -PassThru
 if (!$setup.WaitForExit(120000) -or $setup.ExitCode) { throw 'Install failed' }
+if ($env:AURA_CHECK_NOTICES -eq '1') {
+    foreach ($file in 'desktop-NOTICES.txt','rust-COPYRIGHT-library.html','anamaaura-desktop.exe') {
+        $built = if ($file -ne 'anamaaura-desktop.exe') { "target\$file" } else { "target\release\$file" }
+        if ((Get-FileHash "$installDir\$file").Hash -ne (Get-FileHash $built).Hash) { throw "Installed $file mismatch" }
+    }
+}
 Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
 ./scripts/trace-tree.ps1 -Role Desktop -Exercise {
     $app = Start-Process -FilePath "$installDir\anamaaura-desktop.exe" -WindowStyle Hidden -PassThru
@@ -28,12 +34,30 @@ Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
             $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
             $children = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
             foreach ($child in $children) {
-                if ($child.Current.Name -eq ([string][char]0x5DE5 + [char]0x7A0B)) { $translated = $true }
+                if ($child.Current.Name -eq ([string][char]0x5DE5 + [char]0x7A0B) -and $child.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) { $translated = $true; $projectTab = $child }
                 if ($child.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and $child.Current.BoundingRectangle.Width -gt 50) { $inputReady = $true }
             }
             if ($translated -and $inputReady) { break }
         }
         if (!$translated -or !$inputReady) { throw "Missing localized project tab ($translated) or search field ($inputReady)" }
+        # WebView2 exposes aria-pressed buttons through the toggle pattern.
+        $pattern = $null
+        if ($projectTab.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
+            $pattern.Toggle()
+        } elseif ($projectTab.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+            $pattern.Invoke()
+        } else {
+            throw "Project button has no action. Patterns $($projectTab.GetSupportedPatterns().ProgrammaticName)"
+        }
+        $expected = (Get-Content apps/desktop/src/i18n/zh-CN.json -Encoding UTF8 -Raw | ConvertFrom-Json).'aura.empty'
+        $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $expected)
+        $scope = [System.Windows.Automation.TreeScope]::Descendants
+        for ($i = 0; $i -lt 25; $i++) {
+            Start-Sleep -Milliseconds 400
+            if ($window.FindFirst($scope, $condition)) { break }
+        }
+        if ($i -ge 25) { throw 'Missing native empty-scope response after activating project tab' }
+        Write-Output 'Verified installed project tab and localized empty scope over native IPC'
     } finally {
         if (!$app.HasExited) { $null = $app.CloseMainWindow() }
     }
