@@ -57,7 +57,7 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot initialize disposable USN journal' }
     foreach ($backend in 'scan','mft-usn') {
         $report = & $cli --backend $backend --json --rebuild-index | ConvertFrom-Json
-        if ($LASTEXITCODE -or $report.backend -ne $backend -or $report.entries -lt 1) { throw "Failed $backend build" }
+        if ($LASTEXITCODE -or $report.backend -ne $backend -or $report.entries -lt 1) { throw "Failed $backend build, exit $LASTEXITCODE, report $($report | ConvertTo-Json -Compress)" }
         $state = & $cli --backend $backend --json --index-status | ConvertFrom-Json
         if ($LASTEXITCODE -or !$state.ready -or (Split-Path $state.cachePath) -ne $isolated.FullName) { throw 'Unexpected ACL cache' }
         $hits = & $cli --backend $backend --json 'type:file auraunique'
