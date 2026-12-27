@@ -66,6 +66,8 @@ jobs:
           cargo clippy --locked --all-targets --all-features -- -D warnings
           cargo test --locked
           cargo build --release --locked
+          python -X utf8 scripts/stdio-faults.py target/release/anamaaura-mcp.exe
+          python -X utf8 scripts/stdio-faults.py target/release/localsearch-mcp.exe
           npm ci --prefix apps/desktop
           npm audit --prefix apps/desktop --audit-level=moderate
           npm run lint --prefix apps/desktop
@@ -168,7 +170,7 @@ jobs:
               $artifact.name -cne "qualified-release-$($run.run_attempt)" -or $run.path -cne '.github/workflows/release.yml' -or
               $run.event -ne 'workflow_dispatch' -or $run.head_branch -ne 'main' -or $run.head_sha -cne $env:GITHUB_SHA -or
               $run.head_repository.full_name -cne $repo -or $run.conclusion -ne 'success') { throw 'Unqualified build' }
-          gh api "repos/$repo/actions/artifacts/$id/zip" > frozen.zip
+          Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/actions/artifacts/$id/zip" -Headers @{Authorization="Bearer $env:GH_TOKEN"} -OutFile frozen.zip
           if ((Get-FileHash frozen.zip).Hash -ne $digest) { throw 'Artifact digest mismatch' }
           Expand-Archive frozen.zip handoff
           $identity = Get-Content handoff/release-identity.json -Raw | ConvertFrom-Json
@@ -188,4 +190,5 @@ jobs:
           if ($tag -cin $existing -or $preview -cin $existing) { throw 'Release already exists' }
           if (gh api "repos/$repo/git/matching-refs/tags/$preview" --jq '.[].ref') { throw 'Preview tag already exists' }
           gh release create $preview --repo $repo --target $env:GITHUB_SHA --prerelease --latest=false --title "AnamaAura Desktop $tag Preview 1" --notes "Requires WebView2. Runtime child processes may connect externally. Do not use for strict offline workloads. 桌面预览版依赖 WebView2，运行时子进程可能联网。严格离线环境请使用核心便携包。" handoff/preview-assets/SHA256SUMS.txt "handoff/preview-assets/$($expected['preview-assets'])"
-          gh release create $tag --repo $repo --verify-tag --latest --title "AnamaAura $tag" --generate-notes --notes "Stable Windows x64 portable tools. Desktop is a separate preview. Windows x64 核心便携版，桌面组件单独预发布。" handoff/release-assets/SHA256SUMS.txt "handoff/release-assets/$($expected['release-assets'])"
+          $codename = switch ($tag) { 'v0.3.0' { 'Anamorphosis' } 'v0.4.0' { 'Cognition' } default { '' } }
+          gh release create $tag --repo $repo --verify-tag --latest --title "AnamaAura $tag $codename" --generate-notes --notes "Stable Windows x64 portable tools. Desktop is a separate preview. Windows x64 核心便携版，桌面组件单独预发布。" handoff/release-assets/SHA256SUMS.txt "handoff/release-assets/$($expected['release-assets'])"

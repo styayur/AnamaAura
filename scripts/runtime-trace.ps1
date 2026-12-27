@@ -24,6 +24,11 @@ try {
         $null = $udp.Send([byte[]](1,2,3), 3, '127.0.0.1', $udp.Client.LocalEndPoint.Port)
     } finally { $udp.Dispose() }
     $env:LOCALAPPDATA = $work.FullName
+    $scope = New-Item -ItemType Directory -Path (Join-Path $work.FullName 'source')
+    'fn example() {}' | Set-Content -Encoding ascii (Join-Path $scope.FullName 'example.rs')
+    $profileDir = New-Item -ItemType Directory -Path (Join-Path $work.FullName 'LocalContextEngine')
+    @{ contentRoots = @($scope.FullName); indexedDrives = @() } | ConvertTo-Json |
+        Set-Content -Encoding utf8NoBOM (Join-Path $profileDir.FullName 'settings.json')
     foreach ($name in 'anamaaura','localsearch','anamaaura-mcp','localsearch-mcp') {
         $output = Join-Path $work.FullName "$name.json"
         $options = @{FilePath = "target/release/$name.exe"; RedirectStandardOutput = $output}
@@ -35,6 +40,7 @@ try {
         if ($name.EndsWith('-mcp')) {
             $rows = @(Get-Content $output | ForEach-Object { $_ | ConvertFrom-Json })
             if ($rows.Count -ne 4) { throw 'Missing MCP responses' }
+            if ($rows[3].result.structuredContent.results[0].snippet -ne 'fn example() {}') { throw 'Missing authorized text' }
             for ($i=0; $i -lt 4; $i++) {
                 $row = $rows[$i]
                 if ($row.id -ne ($i + 1) -or !$row.result -or $row.result.isError) { throw 'Tool failure' }
