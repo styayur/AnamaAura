@@ -13,7 +13,38 @@ use windows_files::{IndexBackend, IndexConfig};
 use search_core::{LceError, MAX_RESULT_LIMIT};
 /// Re-exported so the CLI and UI can find the cache directory through the same
 /// public surface as the rest of the settings.
+#[cfg(not(test))]
 pub use windows_files::cache_root;
+
+// Unit tests exercise the real save/reset methods. Give each test thread a
+// private profile without mutating process-wide environment variables.
+#[cfg(test)]
+pub fn cache_root() -> PathBuf {
+    struct Profile(PathBuf);
+
+    impl Drop for Profile {
+        fn drop(&mut self) {
+            for file in ["settings.json", "usage.json"] {
+                let _ = std::fs::remove_file(self.0.join(file));
+            }
+            let _ = std::fs::remove_dir(&self.0);
+        }
+    }
+
+    thread_local! {
+        static PROFILE: Profile = {
+            let dir = std::env::temp_dir().join(format!(
+                "anamaaura-profile-{}-{:?}-{}",
+                std::process::id(),
+                std::thread::current().id(),
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
+            ));
+            std::fs::create_dir(&dir).unwrap();
+            Profile(dir)
+        };
+    }
+    PROFILE.with(|profile| profile.0.clone())
+}
 
 /// Which language the interface uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -265,6 +296,16 @@ mod tests {
         assert_eq!(settings.result_limit, 1);
         assert_eq!(settings.max_index_entries, 1_000);
         assert_eq!(settings.indexed_drives, vec!['C', 'D']);
+    }
+
+    #[test]
+    fn unit_tests_never_write_the_account_profile() {
+        assert_ne!(cache_root(), windows_files::cache_root());
+        assert_eq!(settings_path(), cache_root().join("settings.json"));
+        assert_eq!(usage_path(), cache_root().join("usage.json"));
+        let other = std::thread::spawn(cache_root).join().unwrap();
+        assert_ne!(cache_root(), other);
+        assert!(!other.exists());
     }
 
     #[test]
