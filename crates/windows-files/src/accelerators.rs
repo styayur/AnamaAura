@@ -531,6 +531,10 @@ impl SearchAccelerators {
         self.dirty += 1;
     }
 
+    pub(crate) fn finish_appends(&mut self) {
+        self.prefix.finish();
+    }
+
     /// Note a batch of mutations so the compaction policy can see them.
     pub fn note_mutations(&mut self, applied: usize) {
         self.dirty += applied;

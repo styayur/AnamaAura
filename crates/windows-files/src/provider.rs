@@ -87,6 +87,24 @@ impl IndexState {
         }
     }
 
+    fn after_mutations(&mut self, before: usize, report: &crate::mutation::ApplyReport) {
+        // Directory renames affect descendant path trigrams. Appending an
+        // existing id would also break the sorted-posting invariant.
+        if report.renamed > 0 {
+            self.accelerators = SearchAccelerators::build(&self.store);
+            return;
+        }
+        for index in before..self.store.len() {
+            if let Ok(id) = RecordId::try_from(index) {
+                self.accelerators.insert(&self.store, id);
+            }
+        }
+        if self.store.len() > before {
+            self.accelerators.finish_appends();
+        }
+        self.accelerators.note_mutations(report.applied());
+    }
+
     fn from_store(store: FileStore) -> Self {
         let accelerators = SearchAccelerators::build(&store);
         Self {
@@ -426,33 +444,7 @@ impl FileProvider {
         };
         let before = guard.index.store.len();
         let report = guard.index.store.apply_batch(mutations);
-
-        // Newly appended records need indexing. A rename keeps its record index
-        // but changes its name, so the new tokens are appended there too;
-        // verification discards the stale ones.
-        let mut to_index: Vec<RecordId> = Vec::new();
-        for index in before..guard.index.store.len() {
-            if let Ok(id) = RecordId::try_from(index) {
-                to_index.push(id);
-            }
-        }
-        for mutation in mutations {
-            if let crate::mutation::IndexMutation::Rename { file_id, .. } = mutation {
-                if let Some(id) = guard.index.store.find_by_file_id(*file_id) {
-                    to_index.push(id);
-                }
-            }
-        }
-        for id in to_index {
-            let name = guard.index.store.name(id).to_string();
-            let extension = guard.index.store.extension(id).unwrap_or("").to_string();
-            let path = guard.index.store.path_of(id);
-            guard
-                .index
-                .accelerators
-                .insert_indexed(&extension, &name, &path, id);
-        }
-        guard.index.accelerators.note_mutations(report.applied());
+        guard.index.after_mutations(before, &report);
         report
     }
 
@@ -520,26 +512,9 @@ impl FileProvider {
             let Ok(mut guard) = self.runtime.write() else {
                 return Ok(None);
             };
-            let mut store = std::mem::take(&mut guard.index.store);
-            let before = store.len();
-            let report = mft::apply_journal_batch(&mut store, &mut journals, &batch);
-
-            for index in before..store.len() {
-                if let Ok(id) = RecordId::try_from(index) {
-                    let name = store.name(id).to_string();
-                    let extension = store.extension(id).unwrap_or("").to_string();
-                    let path = store.path_of(id);
-                    guard
-                        .index
-                        .accelerators
-                        .insert_indexed(&extension, &name, &path, id);
-                }
-            }
-            guard
-                .index
-                .accelerators
-                .note_mutations(report.applied.applied());
-            guard.index.store = store;
+            let before = guard.index.store.len();
+            let report = mft::apply_journal_batch(&mut guard.index.store, &mut journals, &batch);
+            guard.index.after_mutations(before, &report.applied);
             guard.journals = journals;
             report
         };
@@ -566,17 +541,27 @@ impl FileProvider {
         volume: &VolumeSpec,
         options: mft::JournalReadOptions,
     ) -> Result<mft::UpdateReport, LceError> {
-        // Phase 0: is this volume even ours to poll?
+        if !self.config().volumes.contains(volume) {
+            return Ok(mft::UpdateReport::default());
+        }
         let mut journals = self
             .runtime
             .read()
             .map(|guard| guard.journals.clone())
             .unwrap_or_default();
 
+        let id = &volume.identity.id;
+        let Some(original) = journals.get(id).cloned() else {
+            return Ok(mft::UpdateReport::default());
+        };
         // Phase 1: disk I/O and parsing, no lock held.
         let batch = mft::read_journal_batches(std::slice::from_ref(volume), &mut journals, options);
 
         // Phase 2: a short write lock that only touches memory.
+        let _lifecycle = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
+        if !self.config().volumes.contains(volume) {
+            return Ok(mft::UpdateReport::default());
+        }
         let (report, applied) = {
             let Ok(mut guard) = self.runtime.write() else {
                 return Err(LceError::Io {
@@ -584,27 +569,17 @@ impl FileProvider {
                     detail: "the index lock was poisoned".into(),
                 });
             };
-            let mut store = std::mem::take(&mut guard.index.store);
-            let before = store.len();
-            let report = mft::apply_journal_batch(&mut store, &mut journals, &batch);
-
-            for index in before..store.len() {
-                if let Ok(id) = RecordId::try_from(index) {
-                    let name = store.name(id).to_string();
-                    let extension = store.extension(id).unwrap_or("").to_string();
-                    let path = store.path_of(id);
-                    guard
-                        .index
-                        .accelerators
-                        .insert_indexed(&extension, &name, &path, id);
-                }
+            // A rebuild or another poll can finish during the blocking read.
+            // Never restore revoked data or rewind another volume's cursor.
+            if guard.journals.get(id) != Some(&original) {
+                return Ok(mft::UpdateReport::default());
             }
-            guard
-                .index
-                .accelerators
-                .note_mutations(report.applied.applied());
-            guard.index.store = store;
-            guard.journals = journals;
+            let before = guard.index.store.len();
+            let report = mft::apply_journal_batch(&mut guard.index.store, &mut journals, &batch);
+            guard.index.after_mutations(before, &report.applied);
+            if let Some(state) = journals.volumes.remove(id.as_str()) {
+                guard.journals.volumes.insert(id.as_str().to_owned(), state);
+            }
             guard.ready = true;
             let changed = report.applied.applied();
             (report, changed)
@@ -1451,8 +1426,27 @@ mod tests {
             SearchPlan::TrigramLookup
         );
 
+        provider.apply_mutations(&[IndexMutation::Rename {
+            file_id: 900_001,
+            new_name: "updated-filename.rs".into(),
+        }]);
+        assert_eq!(
+            provider
+                .collect(&SearchQuery::plain("updated-filename"))
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(provider
+            .collect(&SearchQuery::plain("freshly-created"))
+            .unwrap()
+            .is_empty());
         // And a delete hides it again.
         provider.apply_mutations(&[IndexMutation::Delete { file_id: 900_001 }]);
+        assert!(provider
+            .collect(&SearchQuery::plain("updated-filename"))
+            .unwrap()
+            .is_empty());
         assert!(provider
             .collect(&SearchQuery::plain("freshly-created"))
             .unwrap()

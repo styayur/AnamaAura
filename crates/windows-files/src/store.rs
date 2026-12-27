@@ -306,12 +306,20 @@ impl FileStore {
     /// The index of the record with a given NTFS file reference number.
     #[must_use]
     pub fn find_by_file_id(&self, file_id: u64) -> Option<u32> {
+        self.find_on_drive(file_id, None)
+    }
+
+    fn find_on_drive(&self, file_id: u64, drive: Option<char>) -> Option<u32> {
         if file_id == 0 {
             return None;
         }
         self.records
             .iter()
-            .position(|record| record.file_id == file_id && !record.is_deleted())
+            .position(|record| {
+                record.file_id == file_id
+                    && !record.is_deleted()
+                    && drive.is_none_or(|d| record.drive == d.to_ascii_uppercase() as u8)
+            })
             .and_then(|index| u32::try_from(index).ok())
     }
 
@@ -349,6 +357,15 @@ impl FileStore {
         &mut self,
         mutations: &[crate::mutation::IndexMutation],
     ) -> crate::mutation::ApplyReport {
+        self.apply_scoped(None, mutations)
+    }
+
+    // NTFS file references are unique within a volume only.
+    pub(crate) fn apply_scoped(
+        &mut self,
+        volume: Option<char>,
+        mutations: &[crate::mutation::IndexMutation],
+    ) -> crate::mutation::ApplyReport {
         use crate::mutation::IndexMutation;
 
         let mut report = crate::mutation::ApplyReport::default();
@@ -363,15 +380,26 @@ impl FileStore {
                     size,
                     modified_ms,
                 } => {
-                    if *file_id != 0 && self.find_by_file_id(*file_id).is_some() {
+                    if volume.is_some_and(|v| v != *drive)
+                        || self.find_on_drive(*file_id, Some(*drive)).is_some()
+                    {
                         // Already known: a create that follows a rename, or a
                         // journal replay. Nothing to do.
                         report.skipped += 1;
                         continue;
                     }
                     let parent = self
-                        .find_by_file_id(*parent_file_id)
-                        .or_else(|| self.root_index(*drive));
+                        .find_on_drive(*parent_file_id, Some(*drive))
+                        .or_else(|| {
+                            // Older stores omitted the root FRN. Only the NTFS
+                            // root (record 5, with its sequence in the high bits)
+                            // can use this fallback on a real journal read.
+                            if volume.is_none() || *parent_file_id & 0x0000_ffff_ffff_ffff == 5 {
+                                self.root_index(*drive)
+                            } else {
+                                None
+                            }
+                        });
                     match parent {
                         Some(parent) => {
                             self.push_entry(
@@ -389,7 +417,7 @@ impl FileStore {
                         None => report.skipped += 1,
                     }
                 }
-                IndexMutation::Delete { file_id } => match self.find_by_file_id(*file_id) {
+                IndexMutation::Delete { file_id } => match self.find_on_drive(*file_id, volume) {
                     Some(index) => {
                         self.mark_deleted(index);
                         report.deleted += 1;
@@ -397,7 +425,7 @@ impl FileStore {
                     None => report.skipped += 1,
                 },
                 IndexMutation::Rename { file_id, new_name } => {
-                    match self.find_by_file_id(*file_id) {
+                    match self.find_on_drive(*file_id, volume) {
                         Some(index) => {
                             self.rename(index, new_name);
                             report.renamed += 1;
@@ -409,7 +437,7 @@ impl FileStore {
                     file_id,
                     size,
                     modified_ms,
-                } => match self.find_by_file_id(*file_id) {
+                } => match self.find_on_drive(*file_id, volume) {
                     Some(index) => {
                         self.set_metadata(index, *size, *modified_ms);
                         report.metadata += 1;
@@ -726,6 +754,41 @@ mod tests {
         assert!(store.find_by_file_id(101).is_none());
         assert_eq!(store.deleted_count(), 1);
         assert!(store.is_consistent());
+    }
+
+    #[test]
+    fn journal_ids_cannot_alias_another_volume() {
+        use crate::mutation::IndexMutation;
+        let mut store = FileStore::new();
+        let c = store.push_root('C');
+        let d = store.push_root('D');
+        let left = store.push_entry(c, "same.rs", 'C', false, 0, 0, 0, 42);
+        let right = store.push_entry(d, "same.rs", 'D', false, 0, 0, 0, 42);
+        let report = store.apply_scoped(
+            Some('D'),
+            &[
+                IndexMutation::Rename {
+                    file_id: 42,
+                    new_name: "other.rs".into(),
+                },
+                IndexMutation::Create {
+                    file_id: 43,
+                    parent_file_id: 999,
+                    name: "orphan".into(),
+                    is_directory: false,
+                    drive: 'D',
+                    size: 0,
+                    modified_ms: 0,
+                },
+            ],
+        );
+        assert_eq!(report.renamed, 1);
+        assert_eq!(report.skipped, 1);
+        assert_eq!(store.path_of(left), r"C:\same.rs");
+        assert_eq!(store.path_of(right), r"D:\other.rs");
+        store.apply_scoped(Some('D'), &[IndexMutation::Delete { file_id: 42 }]);
+        assert!(store.entity(left).is_some());
+        assert!(store.entity(right).is_none());
     }
 
     #[test]
