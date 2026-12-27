@@ -61,6 +61,21 @@ with tempfile.TemporaryDirectory(prefix="amcb") as tmp:
         child.kill()
         child.wait(timeout=5)
     assert run(probe)[0]["result"]["structuredContent"]["results"]
+    grant = config.read_bytes()
+    with subprocess.Popen([exe], env=dict(os.environ, LOCALAPPDATA=str(base)),
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        def live():
+            child.stdin.write(probe)
+            child.stdin.flush()
+            return json.loads(child.stdout.readline())["result"]["structuredContent"]["results"]
+        assert live()
+        config.write_text("{}", encoding="utf-8")
+        assert not live()
+        config.write_bytes(grant)
+        assert not live()
+        child.stdin.close()
+        assert child.wait(timeout=15) == 0
+    report["live_revoke_and_no_silent_regrant"] = True
     config.write_text("{}", encoding="utf-8")
     assert not run(probe)[0]["result"]["structuredContent"]["results"]
     report["restart_and_revoke"] = True

@@ -116,10 +116,16 @@ fn settings(state: State<'_, AppState>) -> Settings {
 /// Persist new settings and return the clamped result.
 #[tauri::command]
 fn update_settings(state: State<'_, AppState>, settings: Settings) -> CommandResult<Settings> {
-    if let Ok(mut context) = state.context.lock() {
-        *context = Default::default();
-    }
-    state.service.update_settings(settings).map_err(Into::into)
+    // Do not let an observation rebuild the old scope between invalidation
+    // and publication of the new settings.
+    let mut context = state.context.lock().map_err(|_| CommandError {
+        code: "context-unavailable".into(),
+        message: "Project observations are unavailable".into(),
+        hint: "Restart the desktop before changing the scope.".into(),
+    })?;
+    let saved = state.service.update_settings(settings)?;
+    *context = Default::default();
+    Ok(saved)
 }
 
 /// Index health, entry counts and per-provider state.
@@ -230,6 +236,17 @@ pub fn run() {
     shortcuts::install_logging();
 
     tauri::Builder::default()
+        .plugin(
+            tauri::plugin::Builder::<_, ()>::new("local-navigation")
+                .on_navigation(|_, url| {
+                    matches!(
+                        url.origin().ascii_serialization().as_str(),
+                        "http://tauri.localhost" | "https://tauri.localhost"
+                    ) || (cfg!(debug_assertions)
+                        && url.origin().ascii_serialization() == "http://127.0.0.1:5219")
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
         .invoke_handler(tauri::generate_handler![
