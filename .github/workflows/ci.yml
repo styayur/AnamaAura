@@ -165,25 +165,16 @@ jobs:
       - name: Build and exercise the installed WebView2 application
         if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
         run: npm run tauri:build
-      - name: Compare empty WebView2 and installed desktop, exercise published upgrade
+      - name: Exercise installed desktop and published upgrade
         if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
         working-directory: .
         shell: powershell
         run: |
           cargo build --locked --release -p search-cli --bin anamaaura
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo build --locked --release -p anamaaura-desktop --example blank_webview
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'blank-control'
-          ./scripts/trace-tree.ps1 -Role Blank -Exercise {
-            $diagnostics = Join-Path $env:RUNNER_TEMP 'blank-errors.log'
-            $elapsed = [Diagnostics.Stopwatch]::StartNew()
-            $blank = Start-Process target/release/examples/blank_webview.exe -WindowStyle Hidden -PassThru -RedirectStandardError $diagnostics
-            if (!$blank.WaitForExit(45000)) { throw 'Blank control did not close' }
-            if ($blank.ExitCode -or $elapsed.Elapsed.TotalSeconds -lt 10) {
-              Get-Content $diagnostics
-              throw "Blank control early exit $($blank.ExitCode)"
-            }
-          }
-          Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER
           ./scripts/desktop-smoke.ps1
+      - name: Measure standalone blank WebView2 without application code
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+        working-directory: .
+        shell: pwsh
+        run: ./scripts/blank-webview.ps1
