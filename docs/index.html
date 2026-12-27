@@ -57,8 +57,8 @@ cargo build --release --locked
 <p lang="zh">可复现 100 个合成检索任务。规划器延迟、端到端工具耗时和智能体任务质量分别报告。语义检索仍在实验研究中。</p>
 <a href="https://github.com/styayur/AnamaAura/blob/main/docs/BENCHMARKS.md"><span lang="en">Benchmarks</span><span lang="zh">基准测试</span> ↗</a></div></section>
 <section><h2>05　<span lang="en">Privacy</span><span lang="zh">隐私</span></h2><div>
-<p lang="en">In v0.3 source, empty scope disables file indexing. Only authorize folders safe for your client to read. Clients can transmit snippets. Elevated MFT indexing can expose restricted filenames.</p>
-<p lang="zh">v0.3 源码中空范围关闭文件索引。仅授权允许客户端读取的目录。客户端可能转发片段，提权 MFT 索引可能暴露受限文件名。</p>
+<p lang="en">In v0.3 source, empty scope disables file indexing. Only authorize folders safe for your client to read. Clients can transmit snippets. Elevated MFT indexing can expose restricted filenames. For offline workloads use the portable CLI and MCP. Desktop preview relies on WebView2, which can connect externally.</p>
+<p lang="zh">v0.3 源码中空范围关闭文件索引。仅授权允许客户端读取的目录。客户端可能转发片段，提权 MFT 索引可能暴露受限文件名。严格离线场景请使用便携版 CLI 和 MCP，桌面预览版依赖的 WebView2 可能联网。</p>
 <a href="https://github.com/styayur/AnamaAura/blob/main/docs/SECURITY.md"><span lang="en">Security</span><span lang="zh">安全说明</span> ↗</a></div></section>
 </main><footer>AnamaAura · MPL-2.0</footer>
 </html>

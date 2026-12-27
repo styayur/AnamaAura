@@ -107,7 +107,9 @@ def exercise(root):
         t=time.perf_counter()
         (root/f"project{i:02d}"/"added.txt").write_text(f"changed{i:02d}",encoding="utf-8")
         reply,_=tool("search_content",query=f"changed{i:02d}")
-        updates.append(dict(ms=round((time.perf_counter()-t)*1000,3),hit=bool(reply["results"])))
+        hit=any(Path(row["path"]) == root/f"project{i:02d}"/"added.txt" and
+                row["snippet"] == f"changed{i:02d}" for row in reply["results"])
+        updates.append(dict(ms=round((time.perf_counter()-t)*1000,3),hit=hit))
     data["updates"]=updates
     rows=tool("get_changes_since",since=start,limit=100,budget_tokens=65536)[0]["results"]
     checks["changes"]=any(r.get("entity",{}).get("name")=="added.txt" for r in rows)
@@ -118,7 +120,9 @@ def exercise(root):
     t=time.monotonic()
     while time.monotonic()-t < options.soak:
         result,ms=tool("search_content",query="diagnostic01")
-        data["soak"].append([int(time.monotonic()-t),ms,bool(result["results"])])
+        hit=any(Path(row["path"]) == root/"project01"/"lib.rs" and
+                row["line"] == 2 and "diagnostic01" in row["snippet"] for row in result["results"])
+        data["soak"].append([int(time.monotonic()-t),ms,hit])
         persist()
         time.sleep(60)
     data["soak_seconds"]=int(time.monotonic()-t)
