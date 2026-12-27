@@ -49,6 +49,21 @@ try {
     [IO.File]::WriteAllBytes($cache, [byte[]](0x81, 0xa7))
     if ((Get-IndexState).ready) { throw 'Accepted a truncated cache' }
     Test-Rebuild
+    # Keep genuine scan and MFT caches under the runner user's profile for the ACL probe.
+    $env:LOCALAPPDATA = Join-Path $original 'AuraAcl'
+    $isolated = New-Item -ItemType Directory -Path (Join-Path $env:LOCALAPPDATA 'LocalContextEngine')
+    Copy-Item $settings $isolated.FullName
+    fsutil usn createjournal m=8388608 a=1048576 Z:
+    if ($LASTEXITCODE) { throw 'Cannot initialize disposable USN journal' }
+    foreach ($backend in 'scan','mft-usn') {
+        $report = & $cli --backend $backend --json --rebuild-index | ConvertFrom-Json
+        if ($LASTEXITCODE -or $report.backend -ne $backend -or $report.entries -lt 1) { throw "Failed $backend build, exit $LASTEXITCODE, report $($report | ConvertTo-Json -Compress)" }
+        $state = & $cli --backend $backend --json --index-status | ConvertFrom-Json
+        if ($LASTEXITCODE -or !$state.ready -or (Split-Path $state.cachePath) -ne $isolated.FullName) { throw 'Unexpected ACL cache' }
+        $hits = & $cli --backend $backend --json 'type:file auraunique'
+        if ($LASTEXITCODE -or ($hits -join '') -notmatch 'auraunique.txt') { throw "Missing $backend fixture" }
+    }
+    $env:LOCALAPPDATA = $work.FullName
     Dismount-DiskImage -ImagePath $first
     if ((Test-Path Z:\) -or (Get-IndexState).ready) { throw 'Accepted offline state' }
     Invoke-DiskScript @(('select vdisk file="{0}"' -f $first), 'attach vdisk')

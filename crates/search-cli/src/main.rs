@@ -20,6 +20,7 @@ use search_core::{clock, EntityType, LceError, LocalEntity, ProviderTiming, Sear
 use search_daemon::{IndexBackend, SearchOptions, SearchService, Settings};
 
 mod render;
+mod rollback;
 
 use render::{print_index_status, print_report, Renderer};
 
@@ -103,6 +104,14 @@ struct Cli {
     #[arg(long = "backend", value_name = "auto|scan|mft-usn")]
     backend: Option<String>,
 
+    /// Temporarily switch a reviewed, explicit drive scope to the v0.2 system locale.
+    #[arg(long, exclusive = true)]
+    prepare_v02: bool,
+
+    /// Restore the original settings only if the temporary v0.2 copy is unchanged.
+    #[arg(long, exclusive = true)]
+    restore_v02: bool,
+
     /// Override the interface language for this run.
     #[arg(long = "lang", value_name = "system|zh-CN|en-US")]
     lang: Option<String>,
@@ -134,6 +143,22 @@ pub fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<ExitCode, LceError> {
+    if cli.prepare_v02 || cli.restore_v02 {
+        rollback::change(&search_daemon::settings_path(), cli.restore_v02).map_err(|reason| {
+            LceError::Search(search_core::SearchError::InvalidQuery {
+                reason: reason.into(),
+            })
+        })?;
+        println!(
+            "{}",
+            if cli.restore_v02 {
+                "Restored original settings"
+            } else {
+                "Prepared v0.2 settings. Close v0.2 before running --restore-v02."
+            }
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
     let mut settings = Settings::load();
     if let Some(backend) = cli.backend.as_deref() {
         settings.index_backend = IndexBackend::parse(backend).ok_or_else(|| {

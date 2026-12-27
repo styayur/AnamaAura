@@ -27,14 +27,18 @@
 //!   exactly this reason.
 //! * **NTFS only.** ReFS and FAT volumes are rejected and scanned instead.
 
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+};
 
 use search_core::{clock, LceError, PermissionError, PlatformError};
 use windows_sys::Win32::Foundation::{
     CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    CreateFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
 };
 use windows_sys::Win32::System::IO::DeviceIoControl;
 
@@ -216,6 +220,12 @@ fn parse_record(bytes: &[u8]) -> Option<(u32, UsnRecord)> {
         return None;
     }
     let record_length = u32::from_le_bytes(bytes[0..4].try_into().ok()?);
+    if bytes[4..6] != 2u16.to_le_bytes()
+        || (record_length as usize) < USN_RECORD_HEADER_LEN
+        || record_length as usize > bytes.len()
+    {
+        return None;
+    }
     let file_reference_number = u64::from_le_bytes(bytes[8..16].try_into().ok()?);
     let parent_file_reference_number = u64::from_le_bytes(bytes[16..24].try_into().ok()?);
     let usn = i64::from_le_bytes(bytes[24..32].try_into().ok()?);
@@ -227,7 +237,7 @@ fn parse_record(bytes: &[u8]) -> Option<(u32, UsnRecord)> {
 
     let start = usize::from(name_offset);
     let end = start.checked_add(usize::from(name_length))?;
-    if end > bytes.len() || name_length % 2 != 0 {
+    if start < USN_RECORD_HEADER_LEN || end > record_length as usize || name_length % 2 != 0 {
         return None;
     }
     let units: Vec<u16> = bytes[start..end]
@@ -485,7 +495,32 @@ fn enumerate_volume(
     store: &mut FileStore,
     journals: &mut JournalRegistry,
 ) -> Result<bool, LceError> {
-    let mut entries: HashMap<u64, RawEntry> = HashMap::new();
+    // Enumeration can omit the self-parented "." entry. Anchor the graph
+    // with the real root FRN, including its NTFS sequence number.
+    let root = std::fs::File::options()
+        .read(true)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(format!("{}:\\", volume.drive))
+        .map_err(|err| LceError::io("opening the NTFS root", &err))?;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: root remains live and info is a valid output buffer.
+    if unsafe { GetFileInformationByHandle(root.as_raw_handle(), &mut info) } == 0 {
+        return Err(LceError::io(
+            "reading the NTFS root identity",
+            &std::io::Error::last_os_error(),
+        ));
+    }
+    let root_id = u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow);
+    let mut entries = HashMap::from([(
+        root_id,
+        RawEntry {
+            parent: root_id,
+            name: ".".into(),
+            file_attributes: FILE_ATTRIBUTE_DIRECTORY,
+            timestamp_ms: 0,
+        },
+    )]);
+    let initial = query_journal(handle);
     let mut start = MftEnumDataV0 {
         start_file_reference_number: 0,
         low_usn: 0,
@@ -531,7 +566,10 @@ fn enumerate_volume(
                 truncated = true;
                 break;
             }
-            if record.name.is_empty() || record.name == "." {
+            if record.file_reference_number == root_id
+                || record.name.is_empty()
+                || record.name == "."
+            {
                 continue;
             }
             entries.insert(
@@ -561,13 +599,10 @@ fn enumerate_volume(
 
     materialise(volume.drive, &entries, store);
 
-    // Register the volume and adopt its journal. The cursor comes from a query
-    // made *after* the enumeration so that anything created while the MFT was
-    // being walked is replayed by the next incremental read rather than being
-    // silently missed; replaying a create for a record that is already indexed
-    // is a cheap no-op.
+    // Replay changes since the start of enumeration, including writes to
+    // entries already visited by the time the walk finished.
     journals.register(&volume.identity);
-    match query_journal(handle) {
+    match initial {
         Ok(journal) => {
             journals.observe(&volume.identity.id, &journal);
             let entries = store_entries_for_drive(store, volume.drive);
@@ -1136,6 +1171,13 @@ mod tests {
         let mut buffer = vec![0u8; USN_RECORD_OFFSET + USN_RECORD_HEADER_LEN];
         buffer[USN_RECORD_OFFSET..USN_RECORD_OFFSET + 4].copy_from_slice(&0u32.to_le_bytes());
         assert!(parse_usn_records(&buffer).is_empty());
+    }
+
+    #[test]
+    fn records_cannot_read_names_across_record_boundaries() {
+        let mut data = synthetic_buffer(&[(8, 5, "a", 0, 0), (9, 5, "b", 0, 0)]);
+        data[8 + 56..8 + 58].copy_from_slice(&8u16.to_le_bytes());
+        assert!(parse_usn_records(&data).is_empty());
     }
 
     #[test]

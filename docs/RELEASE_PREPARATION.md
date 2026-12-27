@@ -10,6 +10,12 @@
 4. Rebuild metadata with the same backend you intend to use. The cache namespace is new. Legacy schema-3 files remain intact. MCP only loads scan metadata. Use `anamaaura --backend scan --rebuild-index` and check the corresponding `--index-status`. Old clients can interpret an empty list as full access. Restore reviewed settings before starting any old client.
 5. The optional service retains the SCM name lce-index-service and the v1 pipe. Never register a SYSTEM executable in a user-writable folder. In an administrative maintenance window stop and remove the old registration with the old binary, install the verified new binary from an administrator-controlled directory, start and check `anamaaura --service-status`. Roll back by reversing that sequence. The service account has a separate profile and scope. Never copy user content grants into it.
 
+## Reversible v0.2 rollback
+
+The [original installer failed to render with zh-cn before and after upgrade](https://github.com/styayur/AnamaAura/actions/runs/51937035599). v0.3 accepts the old spelling in memory. To run v0.2, close all clients, back up both files and verify a nonempty explicit list of drive letters. If you have no permitted drives, do not start v0.2. Run the new portable `anamaaura --prepare-v02`. This preserves settings.pre-v02.json and sets the working language to system. Only start v0.2 on success. Close it without changing settings, then run the same new CLI with `--restore-v02` to restore the original bytes. Neither command modifies usage.json. If interrupted or a conflict is reported, preserve all files and compare them with your backup before restarting. Never restore stale grants over later revocations.
+
+The supported rollback requires rendering with prepared settings on both launches and exact restoration. Report original rendering failures separately and fail any new regression. The desktop remains preview-only while WebView2 traffic is observed. The blank control uses a separate data directory. Network counts cannot identify payloads.
+
 ## Publication gates
 
 Record exact commit, hardware, Windows build, compiler and raw results. Require protected main CI, native Windows install and upgrade from published v0.2, rendering and uninstall, service and ACL checks across accounts, volume recovery, 24-hour stability, security and notice review, and reproducible benchmark evidence. Keep all failed cases. A test using a legacy JSON fixture only proves settings compatibility.
