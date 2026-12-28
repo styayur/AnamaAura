@@ -1,7 +1,11 @@
 # Changelog
 
-## v0.3.0 Anamorphosis · Unreleased
+## [v0.3.0 Anamorphosis](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0)
 
+- Published Windows x64 portable tools. The [desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1) uses WebView2 and may generate external network traffic.
+- Bounded cold text reads, shared repeated bodies and added literal matching. Check coverage for truncation or a deadline.
+- Revoking a grant invalidates cached observations. Restart the client to load new grants.
+- Corrected NTFS root identification and isolated journal updates across volumes.
 - Renamed the project to AnamaAura with new CLI and MCP commands and legacy executable aliases.
 - Added experimental project, Git, build, TCP and text evidence, typed relations and observation deltas.
 - Added structured read-only MCP tools, content budgets, cancellation and desktop project inspection.
