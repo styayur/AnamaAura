@@ -72,6 +72,8 @@ export interface Settings {
   indexBackend: IndexBackend;
   indexedDrives: string[];
   contentRoots: string[];
+  projectHistory: boolean;
+  sourceLocations: boolean;
   maxIndexEntries: number;
   includeDirectories: boolean;
   hotkey: string;

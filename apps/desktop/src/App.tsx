@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ChangesPanel } from "./components/ChangesPanel";
 import { ContextPanel } from "./components/ContextPanel";
 import { ContextMenu } from "./components/ContextMenu";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -43,6 +44,8 @@ const FALLBACK_SETTINGS: Settings = {
   indexBackend: "auto",
   indexedDrives: [],
   contentRoots: [],
+  projectHistory: false,
+  sourceLocations: false,
   maxIndexEntries: 1_000_000,
   includeDirectories: true,
   hotkey: "Alt+Space",
@@ -117,6 +120,7 @@ export default function App() {
     return () => media.removeEventListener("change", apply);
   }, [settings.theme]);
 
+  const writes = useRef(Promise.resolve());
   // --- load settings ----------------------------------------------------
   useEffect(() => {
     if (!shellAvailable.current) return;
@@ -145,16 +149,12 @@ export default function App() {
   }, []);
 
   const persistSettings = useCallback((patch: Partial<Settings>) => {
-    setSettings((current) => {
-      const next = { ...current, ...patch };
-      if (shellAvailable.current) {
-        api
-          .updateSettings(next)
-          .then(setSettings)
-          .catch((cause: unknown) => setActionError(asCommandError(cause)));
-      }
-      return next;
-    });
+    if (!shellAvailable.current) return;
+    writes.current = writes.current.then(async () => {
+      const current = await api.getSettings();
+      const saved = await api.updateSettings({ ...current, ...patch });
+      setSettings(saved);
+    }).catch((cause: unknown) => setActionError(asCommandError(cause)));
   }, []);
 
   const activate = useCallback(
@@ -216,7 +216,7 @@ export default function App() {
   // --- keyboard ---------------------------------------------------------
   const handlers = useMemo(
     () => ({
-      enabled: !settingsOpen && confirmation === null && menu === null,
+      enabled: mode === "native" && !settingsOpen && confirmation === null && menu === null,
       onMove: (delta: number) =>
         setSelectedIndex((current) => {
           if (results.length === 0) return 0;
@@ -247,7 +247,7 @@ export default function App() {
         });
       },
     }),
-    [activate, confirmation, filter, menu, query, results, selectedIndex, settingsOpen],
+    [activate, confirmation, filter, menu, mode, query, results, selectedIndex, settingsOpen],
   );
 
   useKeyboardNavigation(handlers);
@@ -278,7 +278,7 @@ export default function App() {
       />
 
       <nav className="aura-tabs">
-        {["native","workspace","git","port","process","text"].map(key=>
+        {["native","workspace","git","port","process","text","symbols","changes"].map(key=>
           <button type="button" className="lce-chip" aria-pressed={mode===key} key={key} onClick={()=>setMode(key)}>{t("aura."+key)}</button>)}
         <button type="button" className="lce-chip" aria-label={t("settings.about")} onClick={()=>setSettingsOpen(true)}>ⓘ</button>
       </nav>
@@ -299,7 +299,12 @@ export default function App() {
         <div className="flex h-full items-center justify-center px-8 text-center text-[var(--lce-muted)]">
           {t("error.unsupported")} — run <code className="mx-1">npm run tauri:dev</code>
         </div>
-      ) : mode!=="native" ? <ContextPanel query={query} mode={mode} t={t}/> : showEmpty ? (
+      ) : mode === "changes" ? (
+        <ChangesPanel key={JSON.stringify([mode, settings.contentRoots, settings.projectHistory, settings.sourceLocations])} t={t} query={query}
+          history={settings.projectHistory} roots={settings.contentRoots.length} index={indexStatus} />
+      ) : mode !== "native" ? (
+        <ContextPanel key={JSON.stringify([mode, settings.contentRoots, settings.projectHistory, settings.sourceLocations])} query={query} mode={mode} t={t} />
+      ) : showEmpty ? (
         <EmptyState
           mode="empty"
           indexReady={indexStatus?.ready ?? true}

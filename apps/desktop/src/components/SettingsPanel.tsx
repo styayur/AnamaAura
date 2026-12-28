@@ -145,6 +145,19 @@ export function SettingsPanel({
                 </label>
                 <p>{t("aura.privacy")}</p>
                 <button type="button" className="lce-chip" disabled={!/^(\s*[a-z]\s*(,\s*[a-z]\s*)*)?$/i.test(drives)} onClick={()=>onChange({indexedDrives:drives.toUpperCase().match(/[A-Z]/g)??[],contentRoots:roots.split("\n").map(x=>x.trim()).filter(Boolean)})}>{t("aura.save")}</button>
+                <button type="button" className="lce-chip" onClick={() => {
+                  setRoots("");
+                  setDrives("");
+                  onChange({ indexedDrives: [], contentRoots: [], projectHistory: false, sourceLocations: false });
+                }}>{t("aura.revoke")}</button>
+                <Row label={t("aura.history")}>
+                  <Toggle checked={settings.projectHistory} onChange={projectHistory => onChange({ projectHistory })} />
+                </Row>
+                <p className="aura-guide">{t("aura.retention")}</p>
+                <Row label={t("aura.locations")}>
+                  <Toggle checked={settings.sourceLocations} onChange={sourceLocations => onChange({ sourceLocations })} />
+                </Row>
+                <p className="aura-guide">{t("aura.locationHelp")}</p>
                 <Row label={t("settings.indexBackend")}>
                   <select
                     className="lce-chip"

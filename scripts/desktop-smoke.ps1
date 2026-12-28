@@ -68,6 +68,60 @@ Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
     }
     if (!$app.WaitForExit(30000)) { throw 'Desktop did not close' }
 }
+# Observe a real, local project via the installed WebView and Tauri IPC.
+function Wait-WorkbenchControl([string] $Name, [switch] $Click) {
+    for ($n = 0; $n -lt 90; $n++) {
+        Start-Sleep -Milliseconds 500
+        $workbench.Refresh()
+        if ($workbench.HasExited) { throw 'Workbench exited early' }
+        if (!$workbench.MainWindowHandle) { continue }
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle($workbench.MainWindowHandle)
+        $nodes = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+        foreach ($node in $nodes) {
+            if ($node.Current.Name -notlike $Name) { continue }
+            if (!$Click) { return }
+            if (!$node.Current.IsEnabled -or $node.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
+            $action = $null
+            if ($node.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$action)) {
+                $action.Toggle()
+            } else {
+                $node.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            }
+            return
+        }
+    }
+    throw "Workbench control missing: $Name"
+}
+$fixture = Join-Path $env:RUNNER_TEMP 'aura-project-sample'
+New-Item -ItemType Directory $fixture | Out-Null
+'fn native_example() {}' | Set-Content -Encoding ascii "$fixture\demo.rs"
+$previous = [IO.File]::ReadAllBytes($settings)
+if ((Get-FileHash -LiteralPath $settings).Hash -ne $original) { throw 'Unexpected profile write' }
+try {
+    $prefs = @{language='en-US'; indexedDrives=@(); contentRoots=@($fixture); projectHistory=$true}
+    [IO.File]::WriteAllText($settings, ($prefs | ConvertTo-Json -Compress))
+    $workbench = Start-Process -FilePath "$installDir\anamaaura-desktop.exe" -WindowStyle Hidden -PassThru
+    try {
+        Wait-WorkbenchControl 'Projects' -Click
+        Wait-WorkbenchControl '*aura-project-sample*'
+        Wait-WorkbenchControl 'Symbols' -Click
+        Wait-WorkbenchControl '*Syntax matches only*'
+        Wait-WorkbenchControl 'Changes' -Click
+        Wait-WorkbenchControl '*Historical observations*'
+        Wait-WorkbenchControl 'Take snapshot' -Click
+        Wait-WorkbenchControl 'Compare with last snapshot'
+        'fn native_change() {}' | Set-Content -Encoding ascii "$fixture\added.rs"
+        Start-Sleep -Seconds 3
+        Wait-WorkbenchControl 'Compare with last snapshot' -Click
+        Wait-WorkbenchControl '*added.rs*'
+        Write-Output 'Verified installed English projects, symbols tab and persisted change over native IPC'
+    } finally {
+        if (!$workbench.HasExited) { $null = $workbench.CloseMainWindow() }
+        if (!$workbench.WaitForExit(30000)) { throw 'Workbench did not close' }
+    }
+} finally {
+    [IO.File]::WriteAllBytes($settings, $previous)
+}
 $uninstaller = Start-Process -FilePath "$installDir\uninstall.exe" -ArgumentList '/S' -WindowStyle Hidden -PassThru
 if (!$uninstaller.WaitForExit(120000) -or $uninstaller.ExitCode) { throw 'Uninstaller failed' }
 Start-Sleep -Seconds 4
