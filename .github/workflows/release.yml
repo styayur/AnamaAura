@@ -158,7 +158,7 @@ jobs:
             attempt = $env:GITHUB_RUN_ATTEMPT
           } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM release-identity.json
 
-      - uses: styayur/portfolio-governance/actions/build-receipt@78607e42d125af76dce2f88b5925d9794cb28e0a
+      - uses: styayur/pfgav/actions/build-receipt@78607e42d125af76dce2f88b5925d9794cb28e0a
         with:
           directory: release-assets
           inputs: |
