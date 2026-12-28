@@ -468,7 +468,12 @@ fn parse_cursor(raw: &str) -> Result<Cursor, &'static str> {
     })
 }
 
-pub(super) fn changes(settings: &Settings, args: &Value, stop: &dyn Fn() -> bool) -> Reply {
+pub(super) fn changes(
+    settings: &Settings,
+    args: &Value,
+    stop: &dyn Fn() -> bool,
+    cache: &mut lce_content::catalog::Observations,
+) -> Reply {
     if !settings.project_history || settings.content_roots.is_empty() {
         return Err("history-disabled");
     }
@@ -481,7 +486,7 @@ pub(super) fn changes(settings: &Settings, args: &Value, stop: &dyn Fn() -> bool
         .map_err(|_| "storage-unavailable")?
         .ok_or("storage-unavailable")?;
     let baseline = stamp(&db.db).map_err(|_| "storage-unavailable")?;
-    let snap = Catalog::metadata(&settings.content_roots, stop);
+    let snap = cache.snapshot(&settings.content_roots, stop);
     if snap.report.truncated || snap.report.unreadable != 0 || snap.roots.is_empty() || stop() {
         return Err("incomplete-observation");
     }
@@ -494,6 +499,7 @@ pub(super) fn changes(settings: &Settings, args: &Value, stop: &dyn Fn() -> bool
             let active = Settings::load();
             if !active.project_history
                 || active.content_roots != settings.content_roots
+                || cache.changed()
                 || stamp(db)? != baseline
                 || stop()
             {
