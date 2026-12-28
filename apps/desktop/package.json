@@ -1,7 +1,7 @@
 {
   "name": "anamaaura-desktop",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "AnamaAura desktop shell (Tauri 2 + React + TypeScript)",
   "license": "MPL-2.0",

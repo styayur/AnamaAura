@@ -225,3 +225,35 @@ Write-Output 'Finished published v0.2 side-by-side upgrade, rollback and removal
 $after = $legacyFailures.Count - $before
 Write-Output "v0.2 original zh-cn failures before=$before after=$after. Reversible system locale passed before and after."
 if ($after -gt $before) { throw 'New rollback rendering regression' }
+
+# Pin both the released installer and the payload recorded at v0.3 qualification.
+$prior = Join-Path $env:RUNNER_TEMP 'anamorphosis-setup.exe'
+$uri = 'https://github.com/styayur/AnamaAura/releases/download/desktop-v0.3.0-preview.1/anamaaura-desktop-v0.3.0-setup.exe'
+Invoke-WebRequest -UseBasicParsing $uri -OutFile $prior
+if ((Get-FileHash $prior).Hash -ne 'fc638065e273a74c6b05f18e83cdac438bb60e26f36d6cafb684e237c09d2e93') {
+    throw 'Unexpected v0.3 preview installer'
+}
+function Test-Anamorphosis {
+    Invoke-Setup $prior "/S /D=$installDir"
+    if ((Get-FileHash "$installDir\anamaaura-desktop.exe").Hash -ne '83b838e30703ecab3a0bf3b2403eccd47c5d6ad0de44d45cecab895d198367c3') {
+        throw 'Unexpected v0.3 installed payload'
+    }
+    Test-InstalledSearch "$installDir\anamaaura-desktop.exe"
+    Test-Profile
+}
+function Uninstall-Preview {
+    Invoke-Setup "$installDir\uninstall.exe" '/S'
+    Start-Sleep -Seconds 4
+    if (Test-Path "$installDir\anamaaura-desktop.exe") { throw 'Preview removal failed' }
+    Test-Profile
+}
+Test-Anamorphosis
+Invoke-Setup $bundle[0].FullName "/S /D=$installDir"
+python -X utf8 scripts/verify-nsis.py target/release/anamaaura-desktop.exe "$installDir\anamaaura-desktop.exe"
+if ($LASTEXITCODE) { throw 'Upgrade payload verification failed' }
+Test-InstalledSearch "$installDir\anamaaura-desktop.exe"
+Test-Profile
+Uninstall-Preview
+Test-Anamorphosis
+Uninstall-Preview
+Write-Output 'Verified published v0.3 preview in-place upgrade, removal and reinstall rollback with unchanged settings and usage'
