@@ -60,6 +60,18 @@ struct Cli {
     #[arg(short = 'j', long = "json")]
     json: bool,
 
+    /// List one-shot context tool schemas and current grants as JSON.
+    #[arg(long, exclusive = true)]
+    capabilities: bool,
+
+    /// Run a read-only context tool, returning one JSON object.
+    #[arg(long, value_name="TOOL", conflicts_with_all=["query","types","explain","sort","index_status","rebuild_index","update_index","providers","service_status","via_service","backend","lang","list_usage","reset_usage"])]
+    context: Option<String>,
+
+    /// MCP-compatible context arguments as a JSON object.
+    #[arg(long, requires = "context", value_name = "JSON")]
+    arguments: Option<String>,
+
     /// Show how the input was compiled and how each result was scored.
     #[arg(short = 'e', long = "explain")]
     explain: bool,
@@ -142,7 +154,67 @@ pub fn main() -> ExitCode {
     }
 }
 
+fn context_command(cli: &Cli) -> ExitCode {
+    use search_daemon::context::{schema, Context};
+    use serde_json::{json, Value};
+    let settings = Settings::load();
+    let tools = schema::one_shot();
+    let Some(name) = &cli.context else {
+        println!(
+            "{}",
+            json!({"name":"anamaaura","version":env!("CARGO_PKG_VERSION"),"tools":tools,
+        "readOnly":true,"network":false,"contentRoots":settings.content_roots.len(),
+        "projectHistory":settings.project_history,"sourceLocations":settings.source_locations})
+        );
+        return ExitCode::SUCCESS;
+    };
+    let fail = |code: &str| {
+        println!(
+            "{}",
+            json!({"error":{"code":code,"recovery":schema::recovery(code)}})
+        );
+        ExitCode::from(2)
+    };
+    let Ok(mut args) = serde_json::from_str::<Value>(cli.arguments.as_deref().unwrap_or("{}"))
+    else {
+        return fail("invalid-params");
+    };
+    if let Some(limit) = cli.limit {
+        if !args.is_object() || args.get("limit").is_some() {
+            return fail("invalid-params");
+        }
+        args["limit"] = json!(limit);
+    }
+    if !tools
+        .iter()
+        .any(|t| t["name"] == name.as_str() && schema::accepts(t, &args))
+    {
+        return fail("invalid-params");
+    }
+    let service = SearchService::bootstrap();
+    let before = service.settings();
+    let reply = Context::default().query(&service, name, &args, &|| false);
+    let after = Settings::load();
+    if before.content_roots != after.content_roots
+        || before.indexed_drives != after.indexed_drives
+        || before.project_history != after.project_history
+        || before.source_locations != after.source_locations
+    {
+        return fail("scope-changed");
+    }
+    match reply {
+        Ok(value) => {
+            println!("{value}");
+            ExitCode::SUCCESS
+        }
+        Err(code) => fail(code),
+    }
+}
+
 fn run(cli: &Cli) -> Result<ExitCode, LceError> {
+    if cli.capabilities || cli.context.is_some() {
+        return Ok(context_command(cli));
+    }
     if cli.prepare_v02 || cli.restore_v02 {
         rollback::change(&search_daemon::settings_path(), cli.restore_v02).map_err(|reason| {
             LceError::Search(search_core::SearchError::InvalidQuery {

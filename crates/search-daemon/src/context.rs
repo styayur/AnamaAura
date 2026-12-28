@@ -329,7 +329,12 @@ fn page(items: impl IntoIterator<Item = Value>, args: &Value, at: u64) -> Reply 
         .clamp(1024, 65536) as usize;
     let mut results = Vec::new();
     let mut next = None;
-    for item in items.into_iter().skip(offset) {
+    for mut item in items.into_iter().skip(offset) {
+        if args["detail"] == "location" {
+            if let Some(row) = item.as_object_mut() {
+                row.remove("snippet");
+            }
+        }
         // UTF-8 byte length conservatively charges at most one token per byte for byte BPE.
         let cost = item.to_string().len() + 1;
         if cost > budget || results.len() == limit {
@@ -655,3 +660,4 @@ impl Context {
 }
 
 pub mod journal;
+pub mod schema;

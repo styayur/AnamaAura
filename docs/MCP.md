@@ -73,3 +73,24 @@ The optional local `sourceLocations` setting broadens declaration lookup
 in authorized source trees. Read the [disclosure limits](SECURITY.md) before
 enabling it. No client argument can opt in. A location-only result has no
 snippet. Use `search_content` for ordinary text and `search` for files.
+
+### One-shot queries and result size
+
+Run `anamaaura --capabilities` for the current CLI tool schemas, grant counts
+and opt-in flags. Use `tools/list` on stdio for the full session interface.
+Both hosts validate context arguments against the same schemas. The CLI
+accepts JSON via `--arguments` and prints a single JSON value. An invalid
+context request returns exit code 2 with `error.code` and `error.recovery`.
+For example, in PowerShell 7.3 or later using standard argument passing
+
+```powershell
+anamaaura --context search_symbols --arguments '{"query":"FileProvider","detail":"location","limit":5}'
+anamaaura --context get_project_changes
+```
+
+For text and symbols, `detail: "location"` drops snippets before charging
+the page budget. This output preference never grants access. Continue with
+`offset` set to `next_offset` until null. Pages can change as files change.
+Inspect `freshness`, `coverage.snapshot_age_ms` and `coverage.unstable`.
+If the tree changed during a query, recheck relevant paths before acting.
+Use a persistent stdio session for incremental parsing and session cursors.
