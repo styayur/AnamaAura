@@ -61,3 +61,19 @@ The SCM process creates the pipe as the service account. Administrators can
 connect. A separately logged-in standard user may be denied, including the
 person who installed it. Never widen this ACL to Everyone. Installation is
 experimental and separate from both desktop and portable extraction.
+
+## Cognition opt-ins on main
+
+Both options default to false. Close hosts before editing settings. Restart
+to grant access. A live MCP connection can lose privileges but cannot gain them.
+
+* `sourceLocations` allows exact declaration-location probes inside
+  `contentRoots` even for supported source files filtered by text patterns
+  or token-related filenames. A query can reveal a declaration's existence,
+  name, path, kind and position. The parser discards these files after the
+  call. It withholds snippets, references, malformed trees and declarations
+  on sensitive lines. Directory, ignore and handle checks remain in force.
+  Keep this off for confidential trees. It does not grant text access.
+* `projectHistory` stores scoped metadata and observed events locally.
+  Paths, symbols in filenames and relationships can be sensitive. Keep the
+  account profile private. See [retention and revocation](ARCHITECTURE.md).

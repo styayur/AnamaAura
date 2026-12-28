@@ -6,6 +6,7 @@ pub mod catalog;
 pub mod index;
 #[cfg(feature = "experiments")]
 pub mod search;
+pub mod symbols;
 pub mod token;
 
 #[cfg(feature = "experiments")]
