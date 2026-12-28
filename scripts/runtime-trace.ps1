@@ -14,6 +14,7 @@ $requests = Join-Path $work.FullName 'requests.jsonl'
     '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search","arguments":{"kind":"port","limit":2}}}'
     '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_content","arguments":{"query":"example"}}}'
     '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_project_changes","arguments":{}}}'
+    '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"search_symbols","arguments":{"query":"example","detail":"location"}}}'
 ) | Set-Content -Encoding ascii $requests
 $targets = @()
 $profilePath = $env:LOCALAPPDATA
@@ -40,15 +41,24 @@ try {
         if ($child.ExitCode) { throw "Failed command $name" }
         if ($name.EndsWith('-mcp')) {
             $rows = @(Get-Content $output | ForEach-Object { $_ | ConvertFrom-Json })
-            if ($rows.Count -ne 5 -or !$rows[4].result.structuredContent.cursor) { throw 'Missing MCP responses' }
+            if ($rows.Count -ne 6 -or !$rows[4].result.structuredContent.cursor) { throw 'Missing MCP responses' }
             if ($rows[3].result.structuredContent.results[0].snippet -ne 'fn example() {}') { throw 'Missing authorized text' }
-            for ($i=0; $i -lt 5; $i++) {
+            $symbol = $rows[5].result.structuredContent.results[0]
+            if ($symbol.kind -ne 'function' -or $symbol.line -ne 1 -or $null -ne $symbol.snippet) { throw 'Unexpected declaration location' }
+            for ($i=0; $i -lt 6; $i++) {
                 $row = $rows[$i]
                 if ($row.id -ne ($i + 1) -or !$row.result -or $row.result.isError) { throw 'Tool failure' }
             }
         } else {
             $state = Get-Content $output -Raw | ConvertFrom-Json
             if (!$state -or $state.entries -or $state.volumes.Count) { throw 'Unexpected default scope' }
+            $options.ArgumentList = '--context get_project_changes'
+            $options.RedirectStandardOutput = Join-Path $work.FullName "$name-changes.json"
+            $journal = Start-Process @options -WindowStyle Hidden -PassThru -Wait
+            $targets += $journal.Id
+            if ($journal.ExitCode -or !(Get-Content $options.RedirectStandardOutput -Raw | ConvertFrom-Json).cursor) {
+                throw 'Missing CLI observation cursor'
+            }
         }
     }
     logman query $session -ets
@@ -71,6 +81,6 @@ Get-WinEvent -Path $trace -Oldest | Where-Object ProviderName -eq $provider | Fo
     if ($owner -in $targets) { $observed++ }
 }
 Write-Output "ETW kernel network events=$events UDP controls=$control child events=$observed"
-if (!$control -or $observed -or $targets.Count -ne 4) {
+if (!$control -or $observed -or $targets.Count -ne 6) {
     throw 'Missing UDP control or unexpected runtime network traffic'
 }
