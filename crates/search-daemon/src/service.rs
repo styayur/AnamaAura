@@ -149,16 +149,17 @@ impl SearchService {
                     detail: "settings lock was poisoned".into(),
                 });
             };
+            // Make revocation visible to concurrent journal writers before cleanup.
+            // Their transaction rechecks the on-disk grants before committing.
+            settings.save()?;
             if guard.content_roots != settings.content_roots
                 || guard.project_history != settings.project_history
             {
-                // Apply the new policy before publishing it. An unavailable
-                // database must never prevent the user from revoking access.
+                // Storage failures must never prevent revocation.
                 if crate::context::journal::reconcile(&settings).is_err() {
                     tracing::warn!("History cleanup deferred until the next host start");
                 }
             }
-            settings.save()?;
             self.files.set_config(settings.index_config());
             *guard = settings.clone();
         }

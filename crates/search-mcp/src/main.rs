@@ -338,24 +338,7 @@ fn handle_tool_call(
     match outcome {
         Ok(payload) if payload.to_string().len() <= 131072 => protocol::tool_result(&payload),
         Ok(_) => protocol::tool_error("response-too-large", "Reduce limit or narrow your query"),
-        Err(code) => protocol::tool_error(
-            code,
-            match code {
-                "history-disabled" => {
-                    "Enable projectHistory and select a content root in the host, then reconnect."
-                }
-                "invalid-cursor" | "expired-cursor" => {
-                    "Start a fresh observation without the cursor and reconcile current state."
-                }
-                "incomplete-observation" => {
-                    "Check folder access and narrow scope. No deletion was inferred."
-                }
-                "observation-conflict" => "Check current grants and retry the same cursor.",
-                "storage-limit" => "Reduce project scope.",
-                "budget-too-small" => "Increase budget_tokens for one item.",
-                _ => "Check arguments, local scope and observation cursor",
-            },
-        ),
+        Err(code) => protocol::tool_error(code, search_daemon::context::schema::recovery(code)),
     }
 }
 
