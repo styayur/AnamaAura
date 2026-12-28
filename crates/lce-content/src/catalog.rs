@@ -247,7 +247,7 @@ fn decode(bytes: &[u8]) -> Option<String> {
     };
     (!text.contains('\0')).then_some(text)
 }
-fn sensitive(body: &str) -> bool {
+pub(crate) fn sensitive(body: &str) -> bool {
     let lower = body.to_ascii_lowercase();
     [
         "private key-----",
@@ -297,6 +297,7 @@ fn eligible(path: &Path) -> bool {
             | "rs"
             | "ts"
             | "tsx"
+            | "mjs"
             | "js"
             | "jsx"
             | "py"
@@ -370,7 +371,17 @@ impl Catalog {
         extension: Option<&str>,
         stop: &dyn Fn() -> bool,
     ) -> Snapshot {
-        let mut snap = Self::metadata(roots, stop);
+        self.refresh_source(roots, extension, stop, None)
+    }
+
+    pub fn refresh_source(
+        &mut self,
+        roots: &[PathBuf],
+        extension: Option<&str>,
+        stop: &dyn Fn() -> bool,
+        mut locations: Option<&mut crate::symbols::Locations>,
+    ) -> Snapshot {
+        let mut snap = Self::scan(roots, stop, locations.is_some());
         let mut keep = HashSet::new();
         let mut shared = HashMap::<Arc<str>, Arc<Text>>::new();
         let report = &mut snap.report;
@@ -415,6 +426,18 @@ impl Catalog {
                     report.excluded += 1;
                     continue;
                 };
+                // Supplemental declaration lookup is host-authorized. Do not
+                // admit these documents into the text or syntax tree caches.
+                if locations.is_some()
+                    && (private(e.path.file_name().and_then(|v| v.to_str()).unwrap_or(""))
+                        || sensitive(&body))
+                {
+                    if let Some(index) = locations.as_deref_mut() {
+                        index.extract(&e.path, body, stop);
+                    }
+                    report.excluded += 1;
+                    continue;
+                }
                 // Never reuse by path, timestamp or hash alone. Every path
                 // must still pass the handle check and exact decoded text comparison.
                 let previous = self.docs.get(&e.path).filter(|d| *d.body == body);
@@ -457,6 +480,9 @@ impl Catalog {
         snap
     }
     pub fn metadata(roots: &[PathBuf], stop: &dyn Fn() -> bool) -> Snapshot {
+        Self::scan(roots, stop, false)
+    }
+    fn scan(roots: &[PathBuf], stop: &dyn Fn() -> bool, locations: bool) -> Snapshot {
         let mut snap = Snapshot::default();
         for root in roots.iter().take(16) {
             if stop() {
@@ -476,12 +502,18 @@ impl Catalog {
                 continue;
             }
             snap.roots.push(root.clone());
-            Self::walk(&root, &mut Vec::new(), &mut snap, stop);
+            Self::walk(&root, &mut Vec::new(), &mut snap, stop, locations);
         }
         snap.report.truncated |= roots.len() > 16;
         snap
     }
-    fn walk(dir: &Path, stack: &mut Vec<Gitignore>, snap: &mut Snapshot, stop: &dyn Fn() -> bool) {
+    fn walk(
+        dir: &Path,
+        stack: &mut Vec<Gitignore>,
+        snap: &mut Snapshot,
+        stop: &dyn Fn() -> bool,
+        locations: bool,
+    ) {
         if stack.len() >= 24 || stop() {
             snap.report.truncated = true;
             return;
@@ -522,7 +554,13 @@ impl Catalog {
                 continue;
             };
             let git = name == ".git";
-            if !git && private(name) {
+            // A token-related identifier is common in parsers. All other
+            // protected names and every directory exclusion still apply.
+            let location_only = locations
+                && crate::symbols::supported(&path)
+                && !private(&name.to_lowercase().replace("token", "symbol"))
+                && entry.file_type().is_ok_and(|t| t.is_file());
+            if !git && private(name) && !location_only {
                 snap.report.excluded += 1;
                 continue;
             }
@@ -530,7 +568,8 @@ impl Catalog {
                 snap.report.unreadable += 1;
                 continue;
             };
-            if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            if (!git && private(name) && !m.is_file())
+                || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
                 || stack
                     .iter()
                     .rev()
@@ -557,10 +596,13 @@ impl Catalog {
                 continue;
             }
             if m.is_dir() {
-                Self::walk(&path, stack, snap, stop);
+                Self::walk(&path, stack, snap, stop, locations);
             }
         }
         stack.pop();
+    }
+    pub(crate) fn sources(&self) -> impl Iterator<Item = (&Path, &Arc<str>)> {
+        self.docs.iter().map(|(p, d)| (p.as_path(), &d.body))
     }
     pub fn documents(&self) -> usize {
         self.docs.len()

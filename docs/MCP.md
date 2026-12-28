@@ -57,3 +57,19 @@ continue with the returned cursor. Limit each page with `limit` and
 describes a historical observation and can refer to a path that has moved.
 Use `get_entity` to check current availability. A missed observation does
 not prove deletion. Disable history and restart the host to purge retained rows.
+
+### Exact source symbols
+
+Use `search_symbols` with a case-sensitive `query` such as `FileProvider`.
+The default `definition` mode finds declarations. Use `references` for
+identifier occurrences with matching spelling, or `all` to include both
+and literal fallbacks in unsupported or malformed documents. No data flow,
+call graph or name binding is inferred. Filter by `extension` when appropriate.
+Each position has a path, one-based line and one-based UTF-8 byte column,
+kind, language and evidence source. Check `parsing` and `coverage`
+for partial results. The same authorization and budget controls apply.
+
+The optional local `sourceLocations` setting broadens declaration lookup
+in authorized source trees. Read the [disclosure limits](SECURITY.md) before
+enabling it. No client argument can opt in. A location-only result has no
+snippet. Use `search_content` for ordinary text and `search` for files.

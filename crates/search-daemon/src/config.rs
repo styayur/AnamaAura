@@ -129,6 +129,8 @@ pub struct Settings {
     pub content_roots: Vec<PathBuf>,
     /// Retain local project metadata and change cursors across sessions.
     pub project_history: bool,
+    /// Permit exact declaration positions in otherwise filtered source files.
+    pub source_locations: bool,
     /// Hard ceiling on indexed entries.
     pub max_index_entries: usize,
     /// Whether directory entries are indexed.
@@ -151,6 +153,7 @@ impl Default for Settings {
             indexed_drives: Vec::new(),
             content_roots: Vec::new(),
             project_history: false,
+            source_locations: false,
             max_index_entries: 1_000_000,
             include_directories: true,
             hotkey: "Alt+Space".into(),

@@ -313,6 +313,7 @@ fn live(graph: &mut Graph, roots: &BTreeMap<PathBuf, String>, warnings: &mut Vec
 #[derive(Default, Debug)]
 pub struct Context {
     catalog: Catalog,
+    symbols: lce_content::symbols::SymbolIndex,
     history: VecDeque<(u64, Graph, bool)>,
     native: Graph,
     native_at: u64,
@@ -362,27 +363,77 @@ impl Context {
         if method == "get_project_changes" {
             return journal::changes(&settings, args, &stop);
         }
-        let mut snap = if method == "search_content" {
-            let query = args["query"].as_str().unwrap_or("");
+        let query = args["query"].as_str().unwrap_or("");
+        let mut locations = lce_content::symbols::Locations::new(query);
+        let authorized_locations =
+            method == "search_symbols" && settings.source_locations && args["mode"] != "references";
+        let mut snap = if matches!(method, "search_content" | "search_symbols") {
             if query.trim().is_empty()
                 || (args["mode"] == "literal" && query.contains(['\r', '\n']))
             {
                 return Err("invalid-query");
             }
-            self.catalog
-                .refresh_filtered(scope, args["extension"].as_str(), &|| {
-                    stop() || start.elapsed() >= Duration::from_secs(7)
-                })
+            self.catalog.refresh_source(
+                scope,
+                args["extension"].as_str(),
+                &|| stop() || start.elapsed() >= Duration::from_secs(7),
+                authorized_locations.then_some(&mut locations),
+            )
         } else {
             Catalog::metadata(scope, &stop)
         };
         if stop() {
             return Err("timeout");
         }
-        let query = args["query"].as_str().unwrap_or("");
         let kind = args["kind"].as_str().unwrap_or("");
         let mut warnings = vec![];
-        let mut reply = if method == "search_content" {
+        let mut reply = if method == "search_symbols" {
+            if query.contains(['\r', '\n']) {
+                return Err("invalid-query");
+            }
+            let mode = args["mode"].as_str().unwrap_or("definition");
+            if !matches!(mode, "definition" | "references" | "all") {
+                return Err("invalid-query");
+            }
+            let budget = || stop() || start.elapsed() >= Duration::from_secs(7);
+            let mut stats = self.symbols.refresh(&self.catalog, &budget);
+            let hits = self
+                .symbols
+                .search(&self.catalog, query, mode, &mut stats, &budget);
+            snap.report.deadline = budget();
+            snap.report.truncated |= stats.truncated || locations.truncated || snap.report.deadline;
+            if snap.report.truncated {
+                warnings.push("partial-source-coverage")
+            }
+            if stats.unsupported != 0 || stats.syntax_errors != 0 {
+                warnings.push("fallback-available-in-all-mode")
+            }
+            let mut response = page(
+                locations
+                    .hits
+                    .iter()
+                    .map(|hit| {
+                        let mut v = json!(hit);
+                        v["path"] = json!(id_path(&hit.path));
+                        v["name"] = json!(query);
+                        v["observed_ms"] = json!(now);
+                        v
+                    })
+                    .chain(hits.into_iter().map(|hit| {
+                        let mut v = json!(hit);
+                        v["name"] = json!(query);
+                        v["path"] = json!(id_path(hit.path));
+                        v["observed_ms"] = json!(now);
+                        v
+                    })),
+                args,
+                now,
+            )?;
+            response["parsing"] = json!(stats);
+            response["parsing"]["location_only_files"] = json!(locations.files);
+            response["resolution"] = json!("syntax only, no binding analysis");
+            response
+        } else if method == "search_content" {
             snap.report.deadline = start.elapsed() >= Duration::from_secs(7);
             snap.report.truncated |= snap.report.deadline;
             if snap.report.truncated {
@@ -579,7 +630,7 @@ impl Context {
             return Err("timeout");
         }
         reply["coverage"] = json!(snap.report);
-        if method != "search_content" {
+        if !matches!(method, "search_content" | "search_symbols") {
             reply["coverage"]["runtime"] =
                 json!(self.history.back().is_some_and(|(_, _, runtime)| *runtime));
         }

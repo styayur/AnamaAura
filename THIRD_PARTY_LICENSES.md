@@ -43,3 +43,7 @@ comparison uses an isolated npm installation and is excluded from the product.
 rusqlite 0.44.0 and libsqlite3-sys 0.41.0 (MIT bindings) link bundled SQLite.
 See the [SQLite public domain statement](https://sqlite.org/copyright.html).
 Persisting project history requires separate opt-in.
+
+The Tree-sitter runtime and Rust, Python, JavaScript, TypeScript (including
+TSX), C and C++ grammars are linked locally. The Windows notices identify
+each locked version and include upstream MIT license texts.

@@ -96,3 +96,14 @@ until it is accessible. Logical deletion cannot erase separate backups.
 cargo test --locked -p search-daemon journal::
 python -X utf8 scripts/journal-smoke.py target/release/anamaaura-mcp.exe
 ~~~
+
+### Source parsing
+
+Each host caches Tree-sitter syntax trees for verified Rust, Python, JavaScript,
+TypeScript, TSX, C and C++ files. Exact body comparison permits reuse. A change
+produces a UTF-8 edit range from the shared prefix and suffix. Only that file
+is reparsed, with the edited old tree. Identifiers are bounded to 150,000 and
+source input to 6 MiB per ordinary syntax snapshot. At most 4,096 results are
+collected before pagination. Syntax damage and unsupported files are labeled.
+Supplemental declaration-only probes have a separate 6 MiB input ceiling within
+the original 16 MiB total read budget and never populate the text index.

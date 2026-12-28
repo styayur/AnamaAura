@@ -69,8 +69,10 @@ fn apply_revocations(service: &mut SearchService, context: &mut Context) -> bool
         active.content_roots.len(),
         active.indexed_drives.len(),
         active.project_history,
+        active.source_locations,
     );
     active.project_history &= current.project_history;
+    active.source_locations &= current.source_locations;
     active
         .content_roots
         .retain(|root| current.content_roots.contains(root));
@@ -82,6 +84,7 @@ fn apply_revocations(service: &mut SearchService, context: &mut Context) -> bool
             active.content_roots.len(),
             active.indexed_drives.len(),
             active.project_history,
+            active.source_locations,
         )
     {
         return false;
@@ -314,6 +317,7 @@ fn handle_tool_call(
     }
     let outcome = match name {
         "search"
+        | "search_symbols"
         | "search_content"
         | "get_project_changes"
         | "get_changes_since"
@@ -321,7 +325,7 @@ fn handle_tool_call(
         | "get_project_context"
         | "get_entity" => context.query(service, name, args, stop),
         "get_capabilities" => Ok(
-            json!({"name":"anamaaura-mcp","protocols":VERSIONS,"readOnly":true,"semantic":false,"contentRoots":service.settings().content_roots.len(),"maxFrameBytes":FRAME,"queue":8,"history":4,"projectHistory":service.settings().project_history,"content":"session only","network":false}),
+            json!({"name":"anamaaura-mcp","protocols":VERSIONS,"readOnly":true,"semantic":false,"symbolLanguages":["rust","python","javascript","typescript","tsx","c","cpp"],"contentRoots":service.settings().content_roots.len(),"maxFrameBytes":FRAME,"queue":8,"history":4,"sourceLocations":service.settings().source_locations,"projectHistory":service.settings().project_history,"content":"session only","network":false}),
         ),
         "explain_query" => {
             let q = service.compile(args["query"].as_str().unwrap_or_default());
