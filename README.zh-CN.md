@@ -6,6 +6,10 @@
 
 **[v0.3.0 Anamorphosis](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0) · Windows x64 便携版**。请按 SHA256SUMS.txt 验证 ZIP 后解压到新目录。[桌面预览版](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1) 需要已安装的 WebView2。旧版 [v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) 在盘符列表为空时会扫描所有固定磁盘，回退前请先核实授权。
 
+**v0.4.0 Cognition** 在上述便携版基础上增加源码检索和工程历史。用 `anamaaura --capabilities` 查看当前版本的 JSON 接口。MCP 调用 `search_symbols` 时可传入 `{"query":"FileProvider","detail":"location"}`。引用候选仅表示同名语法节点。
+
+`projectHistory` 和 `sourceLocations` 默认关闭。前者允许在本机按需保留工程路径及运行元数据，后者为部分被文本过滤器排除的源码开放声明位置。授权前请阅读[使用边界](docs/SECURITY.md)。用 `get_project_changes` 建立基线，随后传回 `cursor`，直到 `more` 为 false。
+
 严格离线场景请使用便携包中的 CLI 和标准输入输出 MCP。桌面预览版依赖 WebView2，其子进程可能访问外网。[隐私边界](docs/SECURITY.md) · [发行历史](https://github.com/styayur/AnamaAura/releases)
 
 单行区分大小写检索可调用 `search_content` 并传入 `{"query":"FileProvider","mode":"literal","extension":"rs"}`。空结果需结合覆盖范围判断。新增授权须重启 MCP，撤销授权会在下一次请求时使旧观测失效。
@@ -26,7 +30,7 @@ CLI 支持中英文规则查询和 [DSL](docs/DSL.md)，保留 `localsearch.exe`
 
 ## 授权范围
 
-v0.3 两类范围默认均为空。关闭客户端，备份并按需修改 `%LOCALAPPDATA%\LocalContextEngine\settings.json` 中的对应字段，保留其他偏好设置。也可以在桌面设置的索引页修改。
+从 v0.3 起，两类范围默认均为空。关闭客户端，备份并按需修改 `%LOCALAPPDATA%\LocalContextEngine\settings.json` 中的对应字段，保留其他偏好设置。也可以在桌面设置的索引页修改。
 
 ```json
 {"indexedDrives":[],"contentRoots":["D:\\Projects\\example"],"indexBackend":"scan"}

@@ -6,6 +6,10 @@
 
 **[v0.3.0 Anamorphosis](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0) · Windows x64 portable**. Verify the ZIP against SHA256SUMS.txt and extract it to a new directory. The [desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1) requires an installed WebView2 runtime. Older [v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) clients scan all fixed drives when the drive list is empty. Review grants before rollback.
 
+**v0.4.0 Cognition** adds source search and local project history. Use `anamaaura --capabilities` to inspect the running version's JSON interface. Call `search_symbols` with `{"query":"FileProvider","detail":"location"}` for declaration locations. Reference candidates only match syntax and spelling.
+
+Both `projectHistory` and `sourceLocations` default to off. The first retains observed paths and runtime metadata locally on request. The second allows declaration locations in some sources excluded by text filters. Read the [access boundaries](docs/SECURITY.md) before opting in. Start `get_project_changes` without arguments and pass the returned `cursor` back on subsequent calls until `more` is false.
+
 For a strict offline workflow, use the portable CLI and stdio MCP. The desktop preview depends on WebView2, whose child processes can connect externally. [Privacy details](docs/SECURITY.md) · [Release history](https://github.com/styayur/AnamaAura/releases)
 
 For case-sensitive text on a single line, use `search_content` with `{"query":"FileProvider","mode":"literal","extension":"rs"}`. Check coverage before interpreting an empty page. Restart MCP to add access. Removed grants invalidate observations on the next request.
@@ -26,7 +30,7 @@ The CLI supports the [DSL](docs/DSL.md), English and Chinese rule-based queries,
 
 ## Give access deliberately
 
-Both file scopes start empty in v0.3. Close clients, back up existing settings and edit only the relevant fields in `%LOCALAPPDATA%\LocalContextEngine\settings.json` (UTF-8). You can also use Desktop → Settings → Index. For example
+Both file scopes start empty since v0.3. Close clients, back up existing settings and edit only the relevant fields in `%LOCALAPPDATA%\LocalContextEngine\settings.json` (UTF-8). You can also use Desktop → Settings → Index. For example
 
 ```json
 {"indexedDrives":[],"contentRoots":["D:\\Projects\\example"],"indexBackend":"scan"}
