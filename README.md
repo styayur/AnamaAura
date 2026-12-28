@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) · [Guide](docs/README.md) · [Windows downloads](https://github.com/styayur/AnamaAura/releases/latest) · [Project site](https://styayur.github.io/AnamaAura/)
 
-**v0.3.0 Anamorphosis** · Check [Latest](https://github.com/styayur/AnamaAura/releases/latest) for the published version. The published [v0.2.0 Windows packages](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) use the Local Context Engine name. Verify their SHA256SUMS.txt before running. In that older release an empty drive list scans all fixed drives. Review the scope before using it.
+**[v0.3.0 Anamorphosis](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0) · Windows x64 portable**. Verify the ZIP against SHA256SUMS.txt and extract it to a new directory. The [desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1) requires an installed WebView2 runtime. Older [v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) clients scan all fixed drives when the drive list is empty. Review grants before rollback.
 
 For a strict offline workflow, use the portable CLI and stdio MCP. The desktop preview depends on WebView2, whose child processes can connect externally. [Privacy details](docs/SECURITY.md) · [Release history](https://github.com/styayur/AnamaAura/releases)
 

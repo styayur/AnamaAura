@@ -4,7 +4,7 @@
 
 [English](README.md) · [文档](docs/README.md) · [下载](https://github.com/styayur/AnamaAura/releases/latest) · [项目主页](https://styayur.github.io/AnamaAura/)
 
-**v0.3.0 Anamorphosis** · 已发布版本以 [Latest](https://github.com/styayur/AnamaAura/releases/latest) 为准。 已发布的 [v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) 使用 Local Context Engine 名称。请核对 SHA256SUMS.txt。旧版本空盘符列表会扫描全部固定磁盘。
+**[v0.3.0 Anamorphosis](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0) · Windows x64 便携版**。请按 SHA256SUMS.txt 验证 ZIP 后解压到新目录。[桌面预览版](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1) 需要已安装的 WebView2。旧版 [v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) 在盘符列表为空时会扫描所有固定磁盘，回退前请先核实授权。
 
 严格离线场景请使用便携包中的 CLI 和标准输入输出 MCP。桌面预览版依赖 WebView2，其子进程可能访问外网。[隐私边界](docs/SECURITY.md) · [发行历史](https://github.com/styayur/AnamaAura/releases)
 

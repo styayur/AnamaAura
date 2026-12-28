@@ -1,6 +1,6 @@
 # AnamaAura v0.3.0 · Anamorphosis
 
-**Unreleased.** The former [v1.0.0 draft](releases/v1.0.0.md) is retained for historical evidence. Its unpublished, asset-free GitHub draft was withdrawn. The original v0.1.0 and v0.2.0 tags and downloads retain their identities.
+**[Portable release](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0) · [Desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1)** The former [v1.0.0 draft](releases/v1.0.0.md) is retained for historical evidence. Its unpublished, asset-free GitHub draft was withdrawn. The original v0.1.0 and v0.2.0 tags and downloads retain their identities.
 
 ## Moving from Local Context Engine
 
@@ -20,6 +20,17 @@ The supported rollback requires rendering with prepared settings on both launche
 
 Record exact commit, hardware, Windows build, compiler and raw results. Require protected main CI, native Windows install and upgrade from published v0.2, rendering and uninstall, service and ACL checks across accounts, volume recovery, 24-hour stability, security and notice review, and reproducible benchmark evidence. Keep all failed cases. A test using a legacy JSON fixture only proves settings compatibility.
 
-Dispatch [Release Windows build](../.github/workflows/release.yml) from the exact green main commit with version v0.3.0. It creates a private Actions artifact only. Verify its digest, then qualify the extracted bytes including at least 86,400 continuous seconds with no sampling gap over 90 seconds. Do not splice runs. Create the annotated tag on that same commit only after all pre-publication gates pass. The tag message must contain a line of the form `AnamaAura artifact <numeric-id> sha256:<lowercase-hex>`. The workflow checks the source, workflow, run, artifact digest and both checksum lists before promoting those exact bytes.
+Dispatch [Release Windows build](../.github/workflows/release.yml) from the exact green main commit with version v0.3.0. It creates an Actions artifact without publishing a release. Verify its digest, then qualify the extracted bytes including at least 86,400 continuous seconds with no sampling gap over 90 seconds. Do not splice runs. Create the annotated tag on that same commit only after all pre-publication gates pass. The tag message must contain a line of the form `AnamaAura artifact <numeric-id> sha256:<lowercase-hex>`. The workflow checks the source, workflow, run, artifact digest and both checksum lists before promoting those exact bytes.
 
 The stable release contains `anamaaura-windows-x64-v0.3.0.zip` and SHA256SUMS.txt. The separate desktop-v0.3.0-preview.1 release contains `anamaaura-desktop-v0.3.0-setup.exe` and its own SHA256SUMS.txt. The preview requires an installed WebView2 runtime. Verify both sets by anonymous download, repeat the smoke tests and check Latest. Never replace a published artifact.
+
+## Published verification
+
+Source [741fc658ac1b](https://github.com/styayur/AnamaAura/commit/741fc658ac1b69c9480676a6f0a05fc02706b508) · [CI](https://github.com/styayur/AnamaAura/actions/runs/52133692931) · [Windows build](https://github.com/styayur/AnamaAura/actions/runs/52134694236)
+
+One uninterrupted run of the packaged MCP executable recorded 1,440 samples in 86,431 seconds. The longest gap was 61 seconds with 0 failed samples. The 1,944-file replay took 2.51 s for the cold query and 281 ms P95 across 12 warm queries. Results were truncated at the content cap. Both public downloads and their checksum files matched [the promoted bytes](https://github.com/styayur/AnamaAura/actions/runs/52336688118). The desktop process tree did not meet the offline gate. One [CI attempt](https://github.com/styayur/AnamaAura/actions/runs/52128629008/attempts/1) failed to detect desktop controls. Its rerun and installed package checks passed. The intermittent failure remains unexplained.
+
+| Download | SHA-256 |
+| --- | --- |
+| anamaaura-windows-x64-v0.3.0.zip | `7b16983660e5a9c61aef2bb36980bc4a2aedbc1550f48b5ff34867eb38da077e` |
+| anamaaura-desktop-v0.3.0-setup.exe | `fc638065e273a74c6b05f18e83cdac438bb60e26f36d6cafb684e237c09d2e93` |
