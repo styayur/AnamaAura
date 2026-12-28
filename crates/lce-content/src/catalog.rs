@@ -1,4 +1,5 @@
 //! Session-only index. Source authorization is provided by the host, never by a tool.
+mod watch;
 use crate::tokenize;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Serialize;
@@ -14,6 +15,7 @@ use std::{
     path::{Component, Path, PathBuf, Prefix},
     sync::Arc,
 };
+pub use watch::Observations;
 use windows_sys::Win32::Storage::FileSystem::{
     GetDriveTypeW, GetFileInformationByHandle, GetFinalPathNameByHandleW, GetLongPathNameW,
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
@@ -29,6 +31,11 @@ const TOKEN_LIMIT: usize = 500_000;
 #[derive(Debug, Default, Serialize)]
 pub struct Coverage {
     pub visited: usize,
+    pub reused_roots: usize,
+    pub rescanned_roots: usize,
+    pub snapshot_age_ms: u64,
+    pub watch_unavailable: usize,
+    pub unstable: bool,
     pub excluded: usize,
     pub unreadable: usize,
     pub bytes: u64,
@@ -40,7 +47,7 @@ pub struct Coverage {
     pub updated: usize,
     pub removed: usize,
 }
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Entry {
     pub path: PathBuf,
     pub directory: bool,
@@ -502,6 +509,7 @@ impl Catalog {
                 continue;
             }
             snap.roots.push(root.clone());
+            snap.report.rescanned_roots += 1;
             Self::walk(&root, &mut Vec::new(), &mut snap, stop, locations);
         }
         snap.report.truncated |= roots.len() > 16;

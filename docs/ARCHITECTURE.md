@@ -107,3 +107,18 @@ source input to 6 MiB per ordinary syntax snapshot. At most 4,096 results are
 collected before pagination. Syntax damage and unsupported files are labeled.
 Supplemental declaration-only probes have a separate 6 MiB input ceiling within
 the original 16 MiB total read budget and never populate the text index.
+
+### Windows change tracking
+
+The volume provider uses the NTFS journal and its own per-volume cursors.
+Session metadata uses one recursive Windows change notification per granted
+root. Each pending signal coalesces any number of changes. No file-name queue
+is replayed, so a burst always causes complete enumeration of that root.
+An expired snapshot (two seconds), changed root file ID, failed watch or
+uncertain state also requires resynchronization. Directory handles are closed
+when grants shrink. A serialized host observes a consistent extracted view,
+not a filesystem transaction. Concurrent changes mark it unstable and prevent
+the journal from inferring removals. Text and syntax requests still walk
+their current grants and check each file handle anew. Use coverage fields
+`reused_roots`, `rescanned_roots`, `watch_unavailable`, `unstable` and
+`snapshot_age_ms` to decide whether to retry.

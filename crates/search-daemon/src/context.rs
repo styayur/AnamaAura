@@ -313,6 +313,7 @@ fn live(graph: &mut Graph, roots: &BTreeMap<PathBuf, String>, warnings: &mut Vec
 #[derive(Default, Debug)]
 pub struct Context {
     catalog: Catalog,
+    observations: lce_content::catalog::Observations,
     symbols: lce_content::symbols::SymbolIndex,
     history: VecDeque<(u64, Graph, bool)>,
     native: Graph,
@@ -361,7 +362,7 @@ impl Context {
         let settings = service.settings();
         let scope = &settings.content_roots;
         if method == "get_project_changes" {
-            return journal::changes(&settings, args, &stop);
+            return journal::changes(&settings, args, &stop, &mut self.observations);
         }
         let query = args["query"].as_str().unwrap_or("");
         let mut locations = lce_content::symbols::Locations::new(query);
@@ -380,7 +381,7 @@ impl Context {
                 authorized_locations.then_some(&mut locations),
             )
         } else {
-            Catalog::metadata(scope, &stop)
+            self.observations.snapshot(scope, &stop)
         };
         if stop() {
             return Err("timeout");
@@ -620,6 +621,11 @@ impl Context {
             if stop() {
                 return Err("timeout");
             }
+            snap.report.unstable |= self.observations.changed();
+            snap.report.truncated |= snap.report.unstable;
+            if snap.report.unstable {
+                warnings.push("snapshot-changed");
+            }
             self.history.push_back((at, graph, include_runtime));
             while self.history.len() > 4 {
                 self.history.pop_front();
@@ -629,6 +635,13 @@ impl Context {
         if stop() {
             return Err("timeout");
         }
+        reply["freshness"] = json!(if snap.report.unstable {
+            "changed_during_query"
+        } else if snap.report.reused_roots > 0 {
+            "cached_metadata"
+        } else {
+            "observed"
+        });
         reply["coverage"] = json!(snap.report);
         if !matches!(method, "search_content" | "search_symbols") {
             reply["coverage"]["runtime"] =
