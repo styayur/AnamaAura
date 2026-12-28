@@ -264,3 +264,7 @@ button:focus-visible {
 .aura-guide { font-size:12px; line-height:1.6; color:var(--lce-muted); margin-bottom:16px }
 .aura-guide summary { cursor:pointer; list-style:none; color:var(--lce-fg) }
 .aura-guide p { margin-top:6px }
+
+.aura-result code,.aura-context div.aura-result { user-select:text }
+.aura-result code { display:block; white-space:pre-wrap; margin:5px 0 }
+.aura-result small { color:var(--lce-muted) }
