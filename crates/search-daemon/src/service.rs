@@ -117,7 +117,11 @@ impl SearchService {
     /// Build a service from the settings and usage history on disk.
     #[must_use]
     pub fn bootstrap() -> Self {
-        Self::new(Settings::load(), usage_store::load())
+        let settings = Settings::load();
+        if crate::context::journal::reconcile(&settings).is_err() {
+            tracing::warn!("Project history unavailable");
+        }
+        Self::new(settings, usage_store::load())
     }
 
     /// The filesystem provider, for index management.
@@ -145,6 +149,15 @@ impl SearchService {
                     detail: "settings lock was poisoned".into(),
                 });
             };
+            if guard.content_roots != settings.content_roots
+                || guard.project_history != settings.project_history
+            {
+                // Apply the new policy before publishing it. An unavailable
+                // database must never prevent the user from revoking access.
+                if crate::context::journal::reconcile(&settings).is_err() {
+                    tracing::warn!("History cleanup deferred until the next host start");
+                }
+            }
             settings.save()?;
             self.files.set_config(settings.index_config());
             *guard = settings.clone();

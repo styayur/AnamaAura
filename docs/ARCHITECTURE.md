@@ -65,3 +65,34 @@ Workspace recognition uses authorized roots and manifests. Git markers, observed
 TCP ownership are separate facts. Toolchain and language links are inferences.
 Executable containment is a weak association, and missing evidence stays unknown.
 Only drive metadata persists across sessions. Restarting expires text and graph observations.
+
+## Cognition on main · opt-in project journal
+
+The host owns %LOCALAPPDATA%\LocalContextEngine\Cognition\projects.sqlite3.
+Only a local projectHistory setting and explicit contentRoots enable it. Keep
+that profile private. A tool cannot choose a database path, add a grant or
+change settings. With history disabled the session graph stays in memory.
+The existing four-observation cursor continues to work independently.
+
+A project history request records the current metadata snapshot. Nodes and
+typed relations carry path, time and evidence. Process images must also appear
+as artifacts in the authorized snapshot. TCP ownership comes from the listener
+table. SCM PID joins and build executable names are inferences. Neither proves
+a build was requested, succeeded or belonged to a project. No document text,
+process command lines or service credentials are written to this journal.
+
+SQLite serializes node updates and events in one transaction with full sync.
+A competing observation invalidates a stale writer. Nodes have a 16 MiB JSON
+budget. The database is capped at 16,384 pages of 4 KiB plus temporary recovery
+files. The newest 4,096 changes are retained. Dates describe observations,
+not the exact moment of a file operation. A move can appear as a new path and
+an old path no longer observed. An incomplete observation never proves removal.
+A cursor outside retention requires a new baseline. Schema 1 rejects unknown
+databases. Host startup, settings changes and live MCP revocations reconcile
+the retained grant. If the database is unavailable, cleanup can be delayed
+until it is accessible. Logical deletion cannot erase separate backups.
+
+~~~powershell
+cargo test --locked -p search-daemon journal::
+python -X utf8 scripts/journal-smoke.py target/release/anamaaura-mcp.exe
+~~~

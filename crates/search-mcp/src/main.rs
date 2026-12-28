@@ -57,20 +57,37 @@ fn reject(id: Value, code: i64, message: &str) -> Value {
 // observations together, including native views and old change cursors.
 fn apply_revocations(service: &mut SearchService, context: &mut Context) -> bool {
     let mut active = service.settings();
-    if active.content_roots.is_empty() && active.indexed_drives.is_empty() {
+    if active.content_roots.is_empty()
+        && active.indexed_drives.is_empty()
+        && !active.project_history
+    {
         return false;
     }
     let mut current = search_daemon::Settings::load();
     current.normalise();
-    let before = (active.content_roots.len(), active.indexed_drives.len());
+    let before = (
+        active.content_roots.len(),
+        active.indexed_drives.len(),
+        active.project_history,
+    );
+    active.project_history &= current.project_history;
     active
         .content_roots
         .retain(|root| current.content_roots.contains(root));
     active
         .indexed_drives
         .retain(|drive| current.indexed_drives.contains(drive));
-    if before == (active.content_roots.len(), active.indexed_drives.len()) {
+    if before
+        == (
+            active.content_roots.len(),
+            active.indexed_drives.len(),
+            active.project_history,
+        )
+    {
         return false;
+    }
+    if search_daemon::context::journal::reconcile(&current).is_err() {
+        tracing::warn!("Could not clear project history");
     }
     *context = Context::default();
     *service = SearchService::new(active, search_daemon::UsageIndex::default());
@@ -87,6 +104,9 @@ pub fn main() -> std::process::ExitCode {
         // An MCP client cannot opt into elevated collection or record user preferences.
         settings.index_backend = search_daemon::IndexBackend::Scan;
         settings.usage_ranking = false;
+        if search_daemon::context::journal::reconcile(&settings).is_err() {
+            tracing::warn!("Project history unavailable");
+        }
         let mut service = SearchService::new(settings, search_daemon::UsageIndex::default());
         let mut context = Context::default();
         for (request, cancel, started) in rx {
@@ -295,12 +315,13 @@ fn handle_tool_call(
     let outcome = match name {
         "search"
         | "search_content"
+        | "get_project_changes"
         | "get_changes_since"
         | "get_related_entities"
         | "get_project_context"
         | "get_entity" => context.query(service, name, args, stop),
         "get_capabilities" => Ok(
-            json!({"name":"anamaaura-mcp","protocols":VERSIONS,"readOnly":true,"semantic":false,"contentRoots":service.settings().content_roots.len(),"maxFrameBytes":FRAME,"queue":8,"history":4,"content":"session only","network":false}),
+            json!({"name":"anamaaura-mcp","protocols":VERSIONS,"readOnly":true,"semantic":false,"contentRoots":service.settings().content_roots.len(),"maxFrameBytes":FRAME,"queue":8,"history":4,"projectHistory":service.settings().project_history,"content":"session only","network":false}),
         ),
         "explain_query" => {
             let q = service.compile(args["query"].as_str().unwrap_or_default());
@@ -313,9 +334,24 @@ fn handle_tool_call(
     match outcome {
         Ok(payload) if payload.to_string().len() <= 131072 => protocol::tool_result(&payload),
         Ok(_) => protocol::tool_error("response-too-large", "Reduce limit or narrow your query"),
-        Err(code) => {
-            protocol::tool_error(code, "Check arguments, local scope and observation cursor")
-        }
+        Err(code) => protocol::tool_error(
+            code,
+            match code {
+                "history-disabled" => {
+                    "Enable projectHistory and select a content root in the host, then reconnect."
+                }
+                "invalid-cursor" | "expired-cursor" => {
+                    "Start a fresh observation without the cursor and reconcile current state."
+                }
+                "incomplete-observation" => {
+                    "Check folder access and narrow scope. No deletion was inferred."
+                }
+                "observation-conflict" => "Check current grants and retry the same cursor.",
+                "storage-limit" => "Reduce project scope.",
+                "budget-too-small" => "Increase budget_tokens for one item.",
+                _ => "Check arguments, local scope and observation cursor",
+            },
+        ),
     }
 }
 

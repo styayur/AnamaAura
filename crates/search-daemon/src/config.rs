@@ -127,6 +127,8 @@ pub struct Settings {
     pub indexed_drives: Vec<char>,
     /// Explicit, independent authorization for project and text discovery.
     pub content_roots: Vec<PathBuf>,
+    /// Retain local project metadata and change cursors across sessions.
+    pub project_history: bool,
     /// Hard ceiling on indexed entries.
     pub max_index_entries: usize,
     /// Whether directory entries are indexed.
@@ -148,6 +150,7 @@ impl Default for Settings {
             index_backend: IndexBackend::Auto,
             indexed_drives: Vec::new(),
             content_roots: Vec::new(),
+            project_history: false,
             max_index_entries: 1_000_000,
             include_directories: true,
             hotkey: "Alt+Space".into(),

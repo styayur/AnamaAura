@@ -44,3 +44,16 @@ Graph kinds include file, directory, application, process, service, window, work
 - Protocol errors include -32022 for unsupported per-request revisions and -32602 for missing modern metadata. Tool errors carry isError and a stable code such as invalid-params, unknown-entity, expired-cursor, timeout or budget-too-small. Inspect coverage, warnings and provider health before interpreting empty results.
 - Text collection filters extensions before opening documents. Every admitted path is rechecked on each request. Identical decoded bodies share a term set but each path counts against the original budgets. The catalog represents the current filter. A change of filter can remove documents. Check `coverage.filtered`, `deduplicated`, `unreadable`, `truncated` and `deadline`. Collection stops after seven seconds to reserve time for matching within the eight-second context limit. A partial result cannot establish absence.
 - The catalog never takes scope from a request. Before and after each request the server checks for removed roots and drives. Removed grants expire along with the session catalog and cursors. An in-flight scope change discards the result with -32003. Restart to pick up new grants. A transient unreadable configuration can also revoke access. See [indexing](INDEXING.md) and [security](SECURITY.md).
+
+## Cognition on main
+
+To retain project metadata locally, close the host, enable `projectHistory`
+in settings.json and grant specific `contentRoots`. History defaults to off.
+See [storage boundaries](ARCHITECTURE.md#cognition-on-main--opt-in-project-journal).
+Call `get_project_changes` with no arguments for a baseline. Pass its opaque
+`cursor` on subsequent calls, including across restarts. While `more` is true,
+continue with the returned cursor. Limit each page with `limit` and
+`budget_tokens`. A lost or invalid cursor requires a new baseline. A record
+describes a historical observation and can refer to a path that has moved.
+Use `get_entity` to check current availability. A missed observation does
+not prove deletion. Disable history and restart the host to purge retained rows.
