@@ -83,6 +83,7 @@ pub fn list() -> Vec<Value> {
      ("get_entity","Look up an observed ID.",json!({"id":id}),vec!["id"],false),
      ("get_related_entities","Follow incoming and outgoing evidence.",json!({"id":id,"kind":kind}),vec!["id"],true),
      ("get_project_context","Inspect a workspace, its artifacts, tools and runtime evidence.",json!({"id":id,"kind":kind}),vec!["id"],true),
+     ("get_project_changes","Read opt-in project history. Omit cursor for a baseline, then resume across sessions with the returned cursor. Repeat while more is true. Missing observations do not prove deletion.",json!({"cursor":{"type":"string","maxLength":64},"limit":{"type":"integer","minimum":1,"maximum":100},"budget_tokens":{"type":"integer","minimum":1024,"maximum":65536}}),vec![],false),
      ("get_changes_since","Compare with a recent graph observed_ms in this server process.",json!({"since":{"type":"integer","minimum":0}}),vec!["since"],true),
      ("explain_query","Compile and show the file candidate plan.",json!({"query":query}),vec!["query"],false),
      ("get_capabilities","Read offline feature availability and limits.",json!({}),vec![],false)

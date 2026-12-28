@@ -191,7 +191,9 @@ fn safe_root(path: &Path) -> Option<PathBuf> {
 
 // Verify the opened handle, including the final path and hardlink count, before reading.
 // Re-opening after this check would let a rename redirect a verified read.
-fn verified(path: &Path, directory: bool) -> Option<File> {
+/// Keep a canonical local Windows path pinned against replacement. Callers
+/// must check their own grant before opening any handle.
+pub fn verified(path: &Path, directory: bool) -> Option<File> {
     let mut options = File::options();
     options
         .read(true)

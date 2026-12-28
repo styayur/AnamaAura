@@ -4,8 +4,7 @@
 
 Use Windows x64, current stable Rust MSVC, Visual Studio C++ Build Tools, Node 22
 (the CI version) and npm. Desktop requires WebView2. Cargo declares Rust 1.82,
-but current CI tests stable, not that minimum; minimum-toolchain compatibility
-must be checked before a minimum-toolchain promise. Linux is not a supported runtime backend.
+but the locked SQLite bindings require at least 1.89 and the desktop dependencies require at least 1.90. Use the stable toolchain tested in CI. Linux is not a supported runtime backend.
 
 ## Build and existing gates
 

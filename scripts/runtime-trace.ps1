@@ -13,6 +13,7 @@ $requests = Join-Path $work.FullName 'requests.jsonl'
     '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"index_status","arguments":{}}}'
     '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search","arguments":{"kind":"port","limit":2}}}'
     '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_content","arguments":{"query":"example"}}}'
+    '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_project_changes","arguments":{}}}'
 ) | Set-Content -Encoding ascii $requests
 $targets = @()
 $profilePath = $env:LOCALAPPDATA
@@ -27,7 +28,7 @@ try {
     $scope = New-Item -ItemType Directory -Path (Join-Path $work.FullName 'source')
     'fn example() {}' | Set-Content -Encoding ascii (Join-Path $scope.FullName 'example.rs')
     $profileDir = New-Item -ItemType Directory -Path (Join-Path $work.FullName 'LocalContextEngine')
-    @{ contentRoots = @($scope.FullName); indexedDrives = @() } | ConvertTo-Json |
+    @{ contentRoots = @($scope.FullName); indexedDrives = @(); projectHistory = $true } | ConvertTo-Json |
         Set-Content -Encoding utf8NoBOM (Join-Path $profileDir.FullName 'settings.json')
     foreach ($name in 'anamaaura','localsearch','anamaaura-mcp','localsearch-mcp') {
         $output = Join-Path $work.FullName "$name.json"
@@ -39,9 +40,9 @@ try {
         if ($child.ExitCode) { throw "Failed command $name" }
         if ($name.EndsWith('-mcp')) {
             $rows = @(Get-Content $output | ForEach-Object { $_ | ConvertFrom-Json })
-            if ($rows.Count -ne 4) { throw 'Missing MCP responses' }
+            if ($rows.Count -ne 5 -or !$rows[4].result.structuredContent.cursor) { throw 'Missing MCP responses' }
             if ($rows[3].result.structuredContent.results[0].snippet -ne 'fn example() {}') { throw 'Missing authorized text' }
-            for ($i=0; $i -lt 4; $i++) {
+            for ($i=0; $i -lt 5; $i++) {
                 $row = $rows[$i]
                 if ($row.id -ne ($i + 1) -or !$row.result -or $row.result.isError) { throw 'Tool failure' }
             }

@@ -38,10 +38,8 @@ pins `bstr` 1.14.0 and `crossbeam-deque` 0.8.8 (MIT OR Apache-2.0),
 upstream notices when redistributing. The separate SDK and Filesystem MCP
 comparison uses an isolated npm installation and is excluded from the product.
 
-## Optional Cognition experiment
+## Cognition on main
 
-The non-default project-journal feature uses rusqlite 0.44.0 and libsqlite3-sys
-0.41.0 (MIT bindings) with bundled SQLite. See the [SQLite public domain
-statement](https://sqlite.org/copyright.html). This feature is for isolated
-host tests. Preserve the bindings' notices and review the linked build before
-any redistribution. No dependency is added to the default executable graph.
+rusqlite 0.44.0 and libsqlite3-sys 0.41.0 (MIT bindings) link bundled SQLite.
+See the [SQLite public domain statement](https://sqlite.org/copyright.html).
+Persisting project history requires separate opt-in.

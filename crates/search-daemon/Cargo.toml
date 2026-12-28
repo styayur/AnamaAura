@@ -27,7 +27,7 @@ lce-content.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 rmp-serde.workspace = true
-rusqlite = { version = "0.44.0", features = ["bundled"], optional = true }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
@@ -37,6 +37,3 @@ windows-sys = { workspace = true, features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
-
-[features]
-project-journal = ["dep:rusqlite"]

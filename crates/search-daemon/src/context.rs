@@ -16,6 +16,8 @@ enum Relation {
     Repository,
     Toolchain,
     ImageUnderRoot,
+    ServiceProcess,
+    BuildCandidate,
     ListensOn,
     Language,
 }
@@ -355,7 +357,11 @@ impl Context {
             .unwrap_or_default()
             .as_millis() as u64;
         let at = self.history.back().map_or(now, |(n, _, _)| now.max(n + 1));
-        let scope = service.settings().content_roots;
+        let settings = service.settings();
+        let scope = &settings.content_roots;
+        if method == "get_project_changes" {
+            return journal::changes(&settings, args, &stop);
+        }
         let mut snap = if method == "search_content" {
             let query = args["query"].as_str().unwrap_or("");
             if query.trim().is_empty()
@@ -364,11 +370,11 @@ impl Context {
                 return Err("invalid-query");
             }
             self.catalog
-                .refresh_filtered(&scope, args["extension"].as_str(), &|| {
+                .refresh_filtered(scope, args["extension"].as_str(), &|| {
                     stop() || start.elapsed() >= Duration::from_secs(7)
                 })
         } else {
-            Catalog::metadata(&scope, &stop)
+            Catalog::metadata(scope, &stop)
         };
         if stop() {
             return Err("timeout");
@@ -584,5 +590,4 @@ impl Context {
     }
 }
 
-#[cfg(feature = "project-journal")]
 pub mod journal;

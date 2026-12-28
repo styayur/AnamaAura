@@ -66,37 +66,33 @@ TCP ownership are separate facts. Toolchain and language links are inferences.
 Executable containment is a weak association, and missing evidence stays unknown.
 Only drive metadata persists across sessions. Restarting expires text and graph observations.
 
-## Cognition research branch · opt-in project journal
+## Cognition on main · opt-in project journal
 
-The project-journal feature in search-daemon exposes a host-only ProjectJournal.
-Default builds and MCP still have the four-observation in-memory behavior above.
-Use a separate administrator- or user-controlled private directory for tests.
-The database contains sensitive identifiers, paths and relation evidence.
-Do not pass a database path or root list from a remote client.
+The host owns %LOCALAPPDATA%\LocalContextEngine\Cognition\projects.sqlite3.
+Only a local projectHistory setting and explicit contentRoots enable it. Keep
+that profile private. A tool cannot choose a database path, add a grant or
+change settings. With history disabled the session graph stays in memory.
+The existing four-observation cursor continues to work independently.
 
-The current MessagePack metadata snapshot is compact for bulk reload, but it
-would rewrite every retained event on a small update. SQLite gives a single
-transaction for the node changes and cursor advance, local crash rollback
-and indexed sequence reads without a second server. An embedded graph server
-would duplicate the existing typed relation model. This prototype stores
-project nodes and their outgoing evidence as JSON, with an observation time
-for the whole snapshot. It compares a bounded traversal against retained
-nodes, writes only differences and retains the latest 4,096 changes. It
-does not retain text bodies. A new scope starts a new cursor stream. A missing
-node after a complete scan becomes no_longer_observed. An incomplete scan
-cannot certify removal. A cursor outside retention requires a new snapshot.
-Explicit revoke clears all three tables. Logical removal does not guarantee
-physical disk erasure or cleanup of backups.
+A project history request records the current metadata snapshot. Nodes and
+typed relations carry path, time and evidence. Process images must also appear
+as artifacts in the authorized snapshot. TCP ownership comes from the listener
+table. SCM PID joins and build executable names are inferences. Neither proves
+a build was requested, succeeded or belonged to a project. No document text,
+process command lines or service credentials are written to this journal.
 
-The caller must supply current settings and invoke revoke when authorization
-is withdrawn. No watcher, automatic grant notification, runtime process
-history, rename-stable file ID, multiwriter ordering guarantee or production
-storage location is selected yet. Test with a single writer. Schema 1 initializes
-only an empty database and rejects unknown versions. Migration from a previous
-durable project graph is untested. The optional rusqlite 0.44 dependency needs
-Rust 1.89 or later. The default feature set does not link it.
+SQLite serializes node updates and events in one transaction with full sync.
+A competing observation invalidates a stale writer. Nodes have a 16 MiB JSON
+budget. The database is capped at 16,384 pages of 4 KiB plus temporary recovery
+files. The newest 4,096 changes are retained. Dates describe observations,
+not the exact moment of a file operation. A move can appear as a new path and
+an old path no longer observed. An incomplete observation never proves removal.
+A cursor outside retention requires a new baseline. Schema 1 rejects unknown
+databases. Host startup, settings changes and live MCP revocations reconcile
+the retained grant. If the database is unavailable, cleanup can be delayed
+until it is accessible. Logical deletion cannot erase separate backups.
 
 ~~~powershell
-cargo test --locked -p search-daemon --features project-journal
-cargo clippy --locked -p search-daemon --all-targets --all-features -- -D warnings
+cargo test --locked -p search-daemon journal::
+python -X utf8 scripts/journal-smoke.py target/release/anamaaura-mcp.exe
 ~~~

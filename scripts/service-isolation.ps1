@@ -55,11 +55,25 @@ try {
     $cache = Join-Path $env:LOCALAPPDATA 'AuraAcl\LocalContextEngine'
     $files = @(Get-ChildItem -LiteralPath $cache -Filter '*.lce-index')
     if ($files.Count -ne 2) { throw 'Missing real caches' }
+    # Exercise actual project history in the same protected account tree.
+    $savedLocal = $env:LOCALAPPDATA
+    try {
+        $env:LOCALAPPDATA = Split-Path $cache
+        $fixture = New-Item -ItemType Directory (Join-Path $env:LOCALAPPDATA 'sample')
+        '[package]' | Set-Content (Join-Path $fixture 'Cargo.toml') -Encoding ascii
+        @{contentRoots=@($fixture.FullName);projectHistory=$true;indexedDrives=@()} | ConvertTo-Json |
+            Set-Content (Join-Path $cache 'settings.json') -Encoding utf8NoBOM
+        $answer = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_project_changes","arguments":{}}}' |
+            ./target/release/anamaaura-mcp.exe | ConvertFrom-Json
+        if ($LASTEXITCODE -or !$answer.result.structuredContent.cursor) { throw 'Project journal not established' }
+        $files += Get-Item (Join-Path $cache 'Cognition\projects.sqlite3')
+    } finally { $env:LOCALAPPDATA = $savedLocal }
     $credential = [pscredential]::new($name, $secret)
     foreach ($file in $files) {
         if (![IO.File]::ReadAllBytes($file.FullName).Length) { throw 'Unreadable positive control' }
         [ScopeTest]::Check($name, $credential.GetNetworkCredential().Password, $account.SID.Value, $file.FullName)
     }
+    Write-Output 'Journal denied a separate standard account'
     Write-Output 'SYSTEM service confirmed. SCM pipe, scan and MFT caches denied a separate standard account'
 } finally {
     Remove-LocalUser -SID $account.SID

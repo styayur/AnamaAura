@@ -1,9 +1,12 @@
-//! Experimental host-owned project history. A client cannot select a database,
-//! grant or path. This module is excluded from default builds.
-use super::{projects, Catalog, Graph};
+//! Opt-in, host-owned project metadata. A tool cannot supply a path or grant.
+use super::{live, projects, Catalog, Entity, Graph, Relation, Reply};
+use crate::Settings;
+use lce_content::catalog::verified;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
+use serde_json::{json, Value};
 use std::path::Path;
+use std::{collections::BTreeSet, fs, os::windows::fs::MetadataExt};
 
 const RETAIN: i64 = 4096;
 const SCHEMA: u32 = 1;
@@ -16,6 +19,7 @@ pub enum Error {
     InvalidCursor,
     LostEvents,
     Incomplete,
+    Conflict,
     Limit,
 }
 impl From<rusqlite::Error> for Error {
@@ -50,18 +54,27 @@ pub struct Observation {
 #[derive(Debug)]
 pub struct ProjectJournal {
     db: Connection,
+    pins: Vec<fs::File>,
 }
 
 impl ProjectJournal {
     /// The host supplies a private, dedicated database. Do not accept MCP input.
     pub fn open(path: &Path) -> Result<Self, Error> {
-        let mut db = Connection::open(path)?;
+        let mut db = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::default() | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )?;
         db.busy_timeout(std::time::Duration::from_millis(500))?;
         db.execute_batch(
             "PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON;
             PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-2048;
-            PRAGMA max_page_count=16384;",
+            PRAGMA page_size=4096; PRAGMA max_page_count=16384;",
         )?;
+        let page_size: u32 = db.query_row("PRAGMA page_size", [], |row| row.get(0))?;
+        let max_pages: u32 = db.query_row("PRAGMA max_page_count", [], |row| row.get(0))?;
+        if page_size != 4096 || max_pages > 16384 {
+            return Err(Error::Limit);
+        }
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let app: u32 = tx.query_row("PRAGMA application_id", [], |row| row.get(0))?;
         let version: u32 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -81,7 +94,10 @@ impl ProjectJournal {
             return Err(Error::InvalidDatabase);
         }
         tx.commit()?;
-        Ok(Self { db })
+        Ok(Self {
+            db,
+            pins: Vec::new(),
+        })
     }
 
     /// Refresh using only the host's validated settings. Replacing the grant
@@ -154,9 +170,22 @@ impl ProjectJournal {
         since: Option<&Cursor>,
         limit: usize,
     ) -> Result<Observation, Error> {
+        self.checked_commit(roots, graph, complete, since, limit, |_| Ok(()))
+    }
+
+    fn checked_commit(
+        &mut self,
+        roots: &str,
+        graph: &Graph,
+        complete: bool,
+        since: Option<&Cursor>,
+        limit: usize,
+        check: impl Fn(&Connection) -> Result<(), Error>,
+    ) -> Result<Observation, Error> {
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        check(&tx)?;
         let prior: Option<String> = tx
             .query_row("SELECT roots FROM scope", [], |r| r.get(0))
             .optional()?;
@@ -175,7 +204,8 @@ impl ProjectJournal {
             tx.query_row("SELECT stream, seq FROM scope", [], |r| {
                 Ok((r.get(0)?, r.get(1)?))
             })?;
-        let now = search_core::clock::now_ms();
+        let seen: i64 = tx.query_row("SELECT seen FROM scope", [], |r| r.get(0))?;
+        let now = search_core::clock::now_ms().max(seen.saturating_add(1));
         let mut old = std::collections::BTreeMap::new();
         {
             let mut stmt = tx.prepare("SELECT id,body FROM nodes ORDER BY id")?;
@@ -260,6 +290,251 @@ impl ProjectJournal {
     }
 }
 
+// Keep handles open while SQLite uses path-based APIs. The account-local
+// directory, database, and any recovery files may not redirect elsewhere.
+fn host_store(create: bool) -> Result<Option<ProjectJournal>, Error> {
+    let base = crate::config::cache_root();
+    if !cfg!(test) && std::env::var_os("LOCALAPPDATA").is_none() {
+        return Err(Error::InvalidDatabase);
+    }
+    let dir = base.join("Cognition");
+    let path = dir.join("projects.sqlite3");
+    if !create && !path.try_exists().map_err(|_| Error::InvalidDatabase)? {
+        return Ok(None);
+    }
+    if !base.is_absolute()
+        || !matches!(base.components().next(),Some(std::path::Component::Prefix(p)) if matches!(p.kind(),std::path::Prefix::Disk(_)))
+    {
+        return Err(Error::InvalidDatabase);
+    }
+    let mut pins = vec![];
+    for p in [&base, &dir] {
+        if create && !p.exists() {
+            fs::create_dir(p).map_err(|_| Error::InvalidDatabase)?;
+        }
+        let real = p.canonicalize().map_err(|_| Error::InvalidDatabase)?;
+        if !super::id_path(&real).eq_ignore_ascii_case(&p.to_string_lossy())
+            || fs::symlink_metadata(p)
+                .map_err(|_| Error::InvalidDatabase)?
+                .file_attributes()
+                & 0x400
+                != 0
+        {
+            return Err(Error::InvalidDatabase);
+        }
+        pins.push(verified(&real, true).ok_or(Error::InvalidDatabase)?);
+    }
+    if create && !path.exists() {
+        fs::File::create_new(&path).map_err(|_| Error::InvalidDatabase)?;
+    }
+    for suffix in ["", "-journal", "-shm", "-wal"] {
+        let entry = dir.join(format!("projects.sqlite3{suffix}"));
+        match entry.symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !suffix.is_empty() => continue,
+            Ok(m) if m.is_file() && m.file_attributes() & 0x400 == 0 => (),
+            _ => return Err(Error::InvalidDatabase),
+        }
+        let handle = verified(
+            &entry.canonicalize().map_err(|_| Error::InvalidDatabase)?,
+            false,
+        )
+        .ok_or(Error::InvalidDatabase)?;
+        if suffix.is_empty() {
+            pins.push(handle)
+        }
+    }
+    let mut store = ProjectJournal::open(&path)?;
+    store.pins = pins;
+    Ok(Some(store))
+}
+
+fn stamp(db: &Connection) -> Result<Option<(String, i64)>, Error> {
+    Ok(db
+        .query_row("SELECT stream,seen FROM scope", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?)
+}
+
+/// Drop all rows when a persisted grant is withdrawn, including on restart.
+/// Only the host can enable history. Disabled profiles never create a database.
+pub fn reconcile(settings: &Settings) -> Result<(), Error> {
+    let Some(mut store) = host_store(false)? else {
+        return Ok(());
+    };
+    let roots = serde_json::to_string(&settings.content_roots).map_err(|_| Error::Limit)?;
+    let tx = store
+        .db
+        .transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if !settings.project_history || settings.content_roots.is_empty() {
+        tx.execute_batch("DELETE FROM events; DELETE FROM nodes; DELETE FROM scope;")?;
+    } else {
+        let previous: Option<String> = tx
+            .query_row("SELECT roots FROM scope", [], |r| r.get(0))
+            .optional()?;
+        if previous.is_some_and(|s| s != roots) {
+            tx.execute_batch("DELETE FROM events; DELETE FROM nodes; DELETE FROM scope;")?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+fn runtime(
+    graph: &mut Graph,
+    roots: &std::collections::BTreeMap<std::path::PathBuf, String>,
+) -> Result<(), Error> {
+    let mut warnings = vec![];
+    live(graph, roots, &mut warnings);
+    if !warnings.is_empty() {
+        return Err(Error::Incomplete);
+    }
+    // Only process images present in this authorized snapshot may contribute
+    // runtime metadata. Paths, PID matches and build names are not causal proof.
+    let paths: BTreeSet<_> = graph
+        .values()
+        .filter(|n| n.kind == "artifact")
+        .filter_map(|n| n.path.clone())
+        .collect();
+    let pids: std::collections::BTreeMap<_, _> = graph
+        .values()
+        .filter(|n| {
+            n.kind == "process"
+                && n.attributes["workspace"].is_string()
+                && n.path.as_ref().is_some_and(|p| paths.contains(p))
+        })
+        .filter_map(|n| Some((n.attributes["pid"].as_u64()?, n.id.clone())))
+        .collect();
+    let mut keep: BTreeSet<_> = pids.values().cloned().collect();
+    for key in pids.values() {
+        let proc = &graph[key];
+        keep.extend(proc.relations.iter().map(|e| e.target.clone()));
+        if proc.attributes["build_candidate"] == true {
+            let mut build = Entity::new(
+                "build",
+                key,
+                &proc.name,
+                proc.path.clone(),
+                "observed executable name",
+                json!({"inferred":true,"outcome":null}),
+            );
+            build.link(
+                Relation::BuildCandidate,
+                key.clone(),
+                true,
+                "build tool name, execution outcome unknown",
+            );
+            graph.insert(build.id.clone(), build);
+        }
+    }
+    graph.retain(|id, e| !matches!(e.kind.as_str(), "process" | "port") || keep.contains(id));
+    for workspace in graph.values_mut().filter(|n| n.kind == "workspace") {
+        workspace
+            .relations
+            .retain(|e| e.kind != Relation::ImageUnderRoot || keep.contains(&e.target));
+    }
+    if !pids.is_empty() {
+        for item in windows_services::list_services().map_err(|_| Error::Incomplete)? {
+            if let Some(proc) = item.pid.and_then(|pid| pids.get(&u64::from(pid))) {
+                let mut svc = Entity::new(
+                    "service",
+                    &item.name,
+                    &item.name,
+                    None,
+                    "SCM status",
+                    json!({"state":item.state,"pid":item.pid}),
+                );
+                svc.link(
+                    Relation::ServiceProcess,
+                    proc.clone(),
+                    true,
+                    "SCM and process snapshot share a PID",
+                );
+                graph.insert(svc.id.clone(), svc);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn parse_cursor(raw: &str) -> Result<Cursor, &'static str> {
+    let (token, seq) = raw.split_once('/').ok_or("invalid-cursor")?;
+    if token.len() != 32 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("invalid-cursor");
+    }
+    Ok(Cursor {
+        stream: token.to_owned(),
+        sequence: seq.parse().map_err(|_| "invalid-cursor")?,
+    })
+}
+
+pub(super) fn changes(settings: &Settings, args: &Value, stop: &dyn Fn() -> bool) -> Reply {
+    if !settings.project_history || settings.content_roots.is_empty() {
+        return Err("history-disabled");
+    }
+    let since = args
+        .get("cursor")
+        .map(|v| parse_cursor(v.as_str().unwrap_or_default()))
+        .transpose()?;
+    let limit = args["limit"].as_u64().unwrap_or(20).clamp(1, 100) as usize;
+    let mut db = host_store(true)
+        .map_err(|_| "storage-unavailable")?
+        .ok_or("storage-unavailable")?;
+    let baseline = stamp(&db.db).map_err(|_| "storage-unavailable")?;
+    let snap = Catalog::metadata(&settings.content_roots, stop);
+    if snap.report.truncated || snap.report.unreadable != 0 || snap.roots.is_empty() || stop() {
+        return Err("incomplete-observation");
+    }
+    let mut graph = Graph::new();
+    let roots = projects(&snap, &mut graph);
+    runtime(&mut graph, &roots).map_err(|_| "incomplete-observation")?;
+    let scope = serde_json::to_string(&settings.content_roots).map_err(|_| "invalid-scope")?;
+    let observation = db
+        .checked_commit(&scope, &graph, true, since.as_ref(), limit, |db| {
+            let active = Settings::load();
+            if !active.project_history
+                || active.content_roots != settings.content_roots
+                || stamp(db)? != baseline
+                || stop()
+            {
+                return Err(Error::Conflict);
+            }
+            Ok(())
+        })
+        .map_err(|e| match e {
+            Error::InvalidCursor => "invalid-cursor",
+            Error::LostEvents => "expired-cursor",
+            Error::Conflict => "observation-conflict",
+            Error::Limit => "storage-limit",
+            _ => "storage-unavailable",
+        })?;
+    let mut next = observation.cursor.sequence;
+    let mut rows = vec![];
+    let mut budget = args["budget_tokens"]
+        .as_u64()
+        .unwrap_or(16384)
+        .clamp(1024, 65536) as usize;
+    for event in &observation.changes {
+        let row = json!({"sequence":event.cursor.sequence,"observed_ms":event.observed_ms,"id":event.id,"change":event.change,"historical":true});
+        let cost = row.to_string().len() + 1;
+        if cost > budget {
+            if rows.is_empty() {
+                return Err("budget-too-small");
+            }
+            break;
+        }
+        next = event.cursor.sequence;
+        rows.push(row);
+        budget -= cost;
+    }
+    let more = observation.more || rows.len() < observation.changes.len();
+    Ok(
+        json!({"results":rows,"cursor":format!("{}/{}",observation.cursor.stream,next),
+        "more":more,"observed_ms":observation.observed_ms,"entities":observation.entities,
+        "coverage":snap.report,"source":"local SQLite observation log","runtime":"authorized project images only",
+        "retention_events":RETAIN,"untrusted":true}),
+    )
+}
 #[cfg(test)]
 mod tests {
     use super::*;
