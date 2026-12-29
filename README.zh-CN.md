@@ -1,6 +1,6 @@
 # AnamaAura
 
-**Perceive the machine.** 面向 AI 智能体的本地优先机器上下文引擎。
+**Perceive the machine.** 让智能体在本机查找项目中的符号和声明位置，修改前先查看项目历史。
 
 [English](README.md) · [文档](docs/README.md) · [下载](https://github.com/styayur/AnamaAura/releases/latest) · [项目主页](https://styayur.github.io/AnamaAura/)
 
