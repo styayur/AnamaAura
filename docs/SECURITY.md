@@ -62,7 +62,7 @@ connect. A separately logged-in standard user may be denied, including the
 person who installed it. Never widen this ACL to Everyone. Installation is
 experimental and separate from both desktop and portable extraction.
 
-## Cognition opt-ins on main
+## Cognition opt-ins in v0.4.0
 
 Both options default to false. Close hosts before editing settings. Restart
 to grant access. A live MCP connection can lose privileges but cannot gain them.

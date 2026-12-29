@@ -1,6 +1,10 @@
-# AnamaAura v0.3.0 · Anamorphosis
+# AnamaAura v0.4.0 · Cognition
 
-**[Portable release](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0) · [Desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1)** The former [v1.0.0 draft](releases/v1.0.0.md) is retained for historical evidence. Its unpublished, asset-free GitHub draft was withdrawn. The original v0.1.0 and v0.2.0 tags and downloads retain their identities.
+**[Portable release](https://github.com/styayur/AnamaAura/releases/tag/v0.4.0) · [Desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.4.0-preview.1)** The [v1.0.0 draft](releases/v1.0.0.md) is retained for historical evidence. Its unpublished, asset-free GitHub draft was withdrawn. The original v0.1.0 and v0.2.0 tags and downloads retain their identities.
+
+## Moving from Anamorphosis
+
+Stop all clients. Back up settings and usage before upgrading. Keep the previous verified portable folder. Install the preview over the prior preview only after closing it. For rollback, disable project history and allow the current host to clear retained rows before removing it. Uninstall the preview and reinstall the verified v0.3 preview. The v0.3 host cannot read or purge Cognition history. Recheck the grants before reconnecting clients. The test below verified the installed payload and preserved preference and usage files in both directions.
 
 ## Moving from Local Context Engine
 
@@ -12,7 +16,7 @@
 
 ## Reversible v0.2 rollback
 
-The [original installer failed to render with zh-cn before and after upgrade](https://github.com/styayur/AnamaAura/actions/runs/51937035599). v0.3 accepts the old spelling in memory. To run v0.2, close all clients, back up both files and verify a nonempty explicit list of drive letters. If you have no permitted drives, do not start v0.2. Run the new portable `anamaaura --prepare-v02`. This preserves settings.pre-v02.json and sets the working language to system. Only start v0.2 on success. Close it without changing settings, then run the same new CLI with `--restore-v02` to restore the original bytes. Neither command modifies usage.json. If interrupted or a conflict is reported, preserve all files and compare them with your backup before restarting. Never restore stale grants over later revocations.
+The [original installer failed to render with zh-cn before and after upgrade](https://github.com/styayur/AnamaAura/actions/runs/51937035599). v0.3 and v0.4 accept the old spelling in memory. To run v0.2, close all clients, back up both files and verify a nonempty explicit list of drive letters. If you have no permitted drives, do not start v0.2. Run the new portable `anamaaura --prepare-v02`. This preserves settings.pre-v02.json and sets the working language to system. Only start v0.2 on success. Close it without changing settings, then run the same new CLI with `--restore-v02` to restore the original bytes. Neither command modifies usage.json. If interrupted or a conflict is reported, preserve all files and compare them with your backup before restarting. Never restore stale grants over later revocations.
 
 The supported rollback requires rendering with prepared settings on both launches and exact restoration. Report original rendering failures separately and fail any new regression. The desktop remains preview-only while WebView2 traffic is observed. The blank control uses a separate data directory. Network counts cannot identify payloads.
 
@@ -20,11 +24,25 @@ The supported rollback requires rendering with prepared settings on both launche
 
 Record exact commit, hardware, Windows build, compiler and raw results. Require protected main CI, native Windows install and upgrade from published v0.2, rendering and uninstall, service and ACL checks across accounts, volume recovery, 24-hour stability, security and notice review, and reproducible benchmark evidence. Keep all failed cases. A test using a legacy JSON fixture only proves settings compatibility.
 
-Dispatch [Release Windows build](../.github/workflows/release.yml) from the exact green main commit with version v0.3.0. It creates an Actions artifact without publishing a release. Verify its digest, then qualify the extracted bytes including at least 86,400 continuous seconds with no sampling gap over 90 seconds. Do not splice runs. Create the annotated tag on that same commit only after all pre-publication gates pass. The tag message must contain a line of the form `AnamaAura artifact <numeric-id> sha256:<lowercase-hex>`. The workflow checks the source, workflow, run, artifact digest and both checksum lists before promoting those exact bytes.
+Dispatch [Release Windows build](../.github/workflows/release.yml) from the exact green main commit with version v0.4.0. It creates an Actions artifact without publishing a release. Verify its digest, then qualify the extracted bytes including at least 86,400 continuous seconds with no sampling gap over 90 seconds. Do not splice runs. Create the annotated tag on that same commit only after all pre-publication gates pass. The tag message must contain a line of the form `AnamaAura artifact <numeric-id> sha256:<lowercase-hex>`. The workflow checks the source, workflow, run, artifact digest and both checksum lists before promoting those exact bytes.
 
-The stable release contains `anamaaura-windows-x64-v0.3.0.zip` and SHA256SUMS.txt. The separate desktop-v0.3.0-preview.1 release contains `anamaaura-desktop-v0.3.0-setup.exe` and its own SHA256SUMS.txt. The preview requires an installed WebView2 runtime. Verify both sets by anonymous download, repeat the smoke tests and check Latest. Never replace a published artifact.
+The stable release contains `anamaaura-windows-x64-v0.4.0.zip` and SHA256SUMS.txt. The separate desktop-v0.4.0-preview.1 release contains `anamaaura-desktop-v0.4.0-setup.exe` and its own SHA256SUMS.txt. The preview requires an installed WebView2 runtime. Verify both sets by anonymous download, repeat the smoke tests and check Latest. Never replace a published artifact.
 
 ## Published verification
+
+### v0.4.0 Cognition
+
+[Main CI](https://github.com/styayur/AnamaAura/actions/runs/52348102547) and [candidate build](https://github.com/styayur/AnamaAura/actions/runs/52350144900) covered commit cf90a62738d0e42b5b7ab30003592f95b31ef938. [Publication](https://github.com/styayur/AnamaAura/actions/runs/52521908655) promoted artifact 18074137186. Anonymous downloads matched both checksum lists. Installed Windows tests exercised the bilingual UI, change tracking and v0.3 preview upgrade and rollback. WebView2 child traffic was observed.
+
+The packaged MCP host ran 66,933 seconds with 1,116 samples, zero failures and a maximum gap of 63 seconds. The remaining 19,467 seconds of the 24-hour requirement were **WAIVED** by the release owner. The original duration check remains incomplete. The 1,944-file replay took 2.13 seconds cold and 132.4 ms warm P95. The response reported truncation. With additional declaration locations enabled, AMCB v2 returned all 448 targets in the top ten, 415 first and no results for both negatives. P95 was 28.13 ms. Default filtering in an earlier development replay returned 433 of 448. These are syntax results and do not measure semantic relevance.
+
+| Download | SHA-256 |
+| --- | --- |
+| anamaaura-windows-x64-v0.4.0.zip | `d2df1b4e3ee64910e4768ee32c624b87083543a0b7a0d15ee541bbf592ef2cbd` |
+| anamaaura-desktop-v0.4.0-setup.exe | `b5281b4e5a2dfa3f9c3e9c2c0f1496d9acc62e10bad450e118f37f989dd3e51d` |
+
+### v0.3.0 Anamorphosis
+
 
 Source [741fc658ac1b](https://github.com/styayur/AnamaAura/commit/741fc658ac1b69c9480676a6f0a05fc02706b508) · [CI](https://github.com/styayur/AnamaAura/actions/runs/52133692931) · [Windows build](https://github.com/styayur/AnamaAura/actions/runs/52134694236)
 

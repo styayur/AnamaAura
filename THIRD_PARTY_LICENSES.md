@@ -38,7 +38,7 @@ pins `bstr` 1.14.0 and `crossbeam-deque` 0.8.8 (MIT OR Apache-2.0),
 upstream notices when redistributing. The separate SDK and Filesystem MCP
 comparison uses an isolated npm installation and is excluded from the product.
 
-## Cognition on main
+## Cognition 0.4
 
 rusqlite 0.44.0 and libsqlite3-sys 0.41.0 (MIT bindings) link bundled SQLite.
 See the [SQLite public domain statement](https://sqlite.org/copyright.html).

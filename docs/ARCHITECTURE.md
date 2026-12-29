@@ -64,9 +64,9 @@ not protect.
 Workspace recognition uses authorized roots and manifests. Git markers, observed writes and
 TCP ownership are separate facts. Toolchain and language links are inferences.
 Executable containment is a weak association, and missing evidence stays unknown.
-Only drive metadata persists across sessions. Restarting expires text and graph observations.
+By default only drive metadata persists across sessions. Text and session graph observations expire on restart. The opt-in journal below retains project metadata separately.
 
-## Cognition on main · opt-in project journal
+## Cognition · opt-in project journal
 
 The host owns %LOCALAPPDATA%\LocalContextEngine\Cognition\projects.sqlite3.
 Only a local projectHistory setting and explicit contentRoots enable it. Keep

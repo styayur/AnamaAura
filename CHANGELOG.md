@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.4.0 Cognition](https://github.com/styayur/AnamaAura/releases/tag/v0.4.0)
+
+- Find declarations and reference candidates with local Tree-sitter parsers. Inspect syntax errors, text fallback and query coverage.
+- Enable bounded SQLite project history per host. Resume with an opaque cursor. Disabling access or changing scope invalidates earlier observations.
+- Reuse project metadata between Windows directory changes. Read text and source files under current authorization.
+- Query the same context schemas from the CLI and stdio MCP. Use location-only responses to omit excerpts.
+- The [desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.4.0-preview.1) includes source and change views, evidence and scope controls. WebView2 can initiate external traffic.
+
 ## [v0.3.0 Anamorphosis](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0)
 
 - Published Windows x64 portable tools. The [desktop preview](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1) uses WebView2 and may generate external network traffic.
