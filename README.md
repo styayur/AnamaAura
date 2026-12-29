@@ -1,6 +1,6 @@
 # AnamaAura
 
-**Perceive the machine.** A local-first machine context engine for AI agents.
+**Perceive the machine.** Give an agent local context about your projects. Search for a symbol, locate its declaration and check the project history before making a change.
 
 [简体中文](README.zh-CN.md) · [Guide](docs/README.md) · [Windows downloads](https://github.com/styayur/AnamaAura/releases/latest) · [Project site](https://styayur.github.io/AnamaAura/)
 
