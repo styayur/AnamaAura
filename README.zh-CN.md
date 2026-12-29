@@ -4,9 +4,11 @@
 
 [English](README.md) · [文档](docs/README.md) · [下载](https://github.com/styayur/AnamaAura/releases/latest) · [项目主页](https://styayur.github.io/AnamaAura/)
 
-**[v0.3.0 Anamorphosis](https://github.com/styayur/AnamaAura/releases/tag/v0.3.0) · Windows x64 便携版**。请按 SHA256SUMS.txt 验证 ZIP 后解压到新目录。[桌面预览版](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1) 需要已安装的 WebView2。旧版 [v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) 在盘符列表为空时会扫描所有固定磁盘，回退前请先核实授权。
+**[v0.4.0 Cognition](https://github.com/styayur/AnamaAura/releases/tag/v0.4.0) · Windows x64 便携版**。请按 SHA256SUMS.txt 验证 ZIP 后解压到新目录。[桌面预览版](https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.4.0-preview.1) 需要已安装的 WebView2。旧版 [v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) 在盘符列表为空时会扫描所有固定磁盘，回退前请先核实授权。
 
-**v0.4.0 Cognition** 在上述便携版基础上增加源码检索和工程历史。用 `anamaaura --capabilities` 查看当前版本的 JSON 接口。MCP 调用 `search_symbols` 时可传入 `{"query":"FileProvider","detail":"location"}`。引用候选仅表示同名语法节点。
+v0.4.0 连续实测 66,933 秒，样本零失败。24 小时目标剩余 19,467 秒经授权[豁免（WAIVED）](docs/RELEASE_PREPARATION.md)。
+
+此版新增源码检索和工程历史。用 `anamaaura --capabilities` 查看当前版本的 JSON 接口。MCP 调用 `search_symbols` 时可传入 `{"query":"FileProvider","detail":"location"}`。引用候选仅表示同名语法节点。
 
 `projectHistory` 和 `sourceLocations` 默认关闭。前者允许在本机按需保留工程路径及运行元数据，后者为部分被文本过滤器排除的源码开放声明位置。授权前请阅读[使用边界](docs/SECURITY.md)。用 `get_project_changes` 建立基线，随后传回 `cursor`，直到 `more` 为 false。
 

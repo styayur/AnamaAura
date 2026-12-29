@@ -29,17 +29,17 @@ html[lang=en] [lang=zh],html[lang=zh] [lang=en]{display:none}
 <small>WINDOWS · RUST · MCP / STDIO</small>
 <h1>Perceive<br>the machine.</h1>
 <p lang="en">A local-first machine context engine for AI agents.</p><p lang="zh">面向 AI 智能体的本地优先机器上下文引擎。</p>
-<span lang="en">Anamorphosis · v0.3.0 portable</span><span lang="zh">Anamorphosis · v0.3.0 便携版</span>
+<span lang="en">Cognition · v0.4.0 portable</span><span lang="zh">Cognition · v0.4.0 便携版</span>
 <div class="links"><a class="cta" href="https://github.com/styayur/AnamaAura/releases/latest"><span lang="en">Windows x64 ZIP</span><span lang="zh">Windows x64 便携包</span> ↗</a>
 <a href="#build"><span lang="en">Build from source</span><span lang="zh">从源码构建</span></a></div>
 </header>
 <main>
 <section id="build"><h2>01　<span lang="en">Install</span><span lang="zh">安装</span></h2><div>
-<p lang="en">Check the ZIP against SHA256SUMS.txt and extract to a new folder. The <a href="https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1">desktop preview</a> requires WebView2. To build this version from source, install stable Rust and Visual Studio C++ Build Tools.</p>
-<p lang="zh">按 SHA256SUMS.txt 核对 ZIP，解压到新目录。<a href="https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.3.0-preview.1">桌面预览版</a>需要 WebView2。如需从源码构建此版本，请安装稳定版 Rust 和 Visual Studio C++ 生成工具。</p>
+<p lang="en">Check the ZIP against SHA256SUMS.txt and extract to a new folder. The <a href="https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.4.0-preview.1">desktop preview</a> requires WebView2. To build this version from source, install stable Rust and Visual Studio C++ Build Tools.</p>
+<p lang="zh">按 SHA256SUMS.txt 核对 ZIP，解压到新目录。<a href="https://github.com/styayur/AnamaAura/releases/tag/desktop-v0.4.0-preview.1">桌面预览版</a>需要 WebView2。如需从源码构建此版本，请安装稳定版 Rust 和 Visual Studio C++ 生成工具。</p>
 <pre>git clone https://github.com/styayur/AnamaAura
 cd AnamaAura
-git switch --detach v0.3.0
+git switch --detach v0.4.0
 cargo build --release --locked
 .\target\release\anamaaura.exe --index-status</pre></div></section>
 <section id="mcp"><h2>02　MCP</h2><div>
@@ -49,17 +49,26 @@ cargo build --release --locked
   "command":"C:\\tools\\anamaaura-mcp.exe"
 }}}</pre>
 <a href="https://github.com/styayur/AnamaAura/blob/main/docs/MCP.md">MCP ↗</a></div></section>
+<section id="symbols"><h2><span lang="en">Source search</span><span lang="zh">源码检索</span></h2><div>
+<p lang="en">Find exact declarations in authorized folders. Reference candidates can include unrelated names. Project history is local and opt-in.</p>
+<p lang="zh">在授权目录内定位精确声明。引用候选可能指向不同的同名声明。工程历史只在本机保存，默认关闭。</p>
+<pre>anamaaura --capabilities</pre>
+<p lang="en">MCP tool call</p><p lang="zh">MCP 工具调用</p>
+<pre>{"name":"search_symbols","arguments":{"query":"FileProvider","detail":"location"}}</pre>
+</div></section>
 <section><h2>03　<span lang="en">Architecture</span><span lang="zh">架构</span></h2><div>
 <p lang="en">Native Windows providers feed a typed entity graph. The query planner verifies metadata candidates. Text retrieval uses an in-memory index, with no remote model. Inferred toolchains are labeled.</p>
 <p lang="zh">原生 Windows 提供器连接类型化实体图。查询规划器核验元数据候选，文本检索使用内存索引，工具链推断有标记。无需远程模型。</p>
 <a href="https://github.com/styayur/AnamaAura/blob/main/docs/ARCHITECTURE.md"><span lang="en">Architecture</span><span lang="zh">架构说明</span> ↗</a></div></section>
 <section><h2>04　AMCB</h2><div>
+<p lang="en">v0.4.0 ran continuously for 66,933 seconds. The remaining 19,467 seconds were WAIVED.</p>
+<p lang="zh">v0.4.0 连续实测 66,933 秒，24 小时目标剩余 19,467 秒经授权豁免（WAIVED）。</p>
 <p lang="en">Run the 100 synthetic retrieval tasks. Keep planner latency, end-to-end tool time and agent quality separate. Semantic retrieval remains experimental research.</p>
 <p lang="zh">可复现 100 个合成检索任务。规划器延迟、端到端工具耗时和智能体任务质量分别报告。语义检索仍在实验研究中。</p>
 <a href="https://github.com/styayur/AnamaAura/blob/main/docs/BENCHMARKS.md"><span lang="en">Benchmarks</span><span lang="zh">基准测试</span> ↗</a></div></section>
 <section><h2>05　<span lang="en">Privacy</span><span lang="zh">隐私</span></h2><div>
-<p lang="en">In v0.3, empty scope disables file indexing. Only authorize folders safe for your client to read. Clients can transmit snippets. Elevated MFT indexing can expose restricted filenames. For offline workloads use the portable CLI and MCP. Desktop preview relies on WebView2, which can connect externally.</p>
-<p lang="zh">v0.3 中空范围关闭文件索引。仅授权允许客户端读取的目录。客户端可能转发片段，提权 MFT 索引可能暴露受限文件名。严格离线场景请使用便携版 CLI 和 MCP，桌面预览版依赖的 WebView2 可能联网。</p>
+<p lang="en">In v0.4, empty scope disables file indexing. Only authorize folders safe for your client to read. Clients can transmit snippets. Elevated MFT indexing can expose restricted filenames. For offline workloads use the portable CLI and MCP. Desktop preview relies on WebView2, which can connect externally.</p>
+<p lang="zh">v0.4 中空范围关闭文件索引。仅授权允许客户端读取的目录。客户端可能转发片段，提权 MFT 索引可能暴露受限文件名。严格离线场景请使用便携版 CLI 和 MCP，桌面预览版依赖的 WebView2 可能联网。</p>
 <a href="https://github.com/styayur/AnamaAura/blob/main/docs/SECURITY.md"><span lang="en">Security</span><span lang="zh">安全说明</span> ↗</a></div></section>
 </main><footer>AnamaAura · <a href="https://github.com/styayur/AnamaAura/blob/main/LICENSE">MPL-2.0</a>
 <a href="https://github.com/styayur/AnamaAura/blob/main/THIRD_PARTY_LICENSES.md"><span lang="en">Third-party notices</span><span lang="zh">第三方声明</span></a>

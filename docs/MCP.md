@@ -45,11 +45,11 @@ Graph kinds include file, directory, application, process, service, window, work
 - Text collection filters extensions before opening documents. Every admitted path is rechecked on each request. Identical decoded bodies share a term set but each path counts against the original budgets. The catalog represents the current filter. A change of filter can remove documents. Check `coverage.filtered`, `deduplicated`, `unreadable`, `truncated` and `deadline`. Collection stops after seven seconds to reserve time for matching within the eight-second context limit. A partial result cannot establish absence.
 - The catalog never takes scope from a request. Before and after each request the server checks for removed roots and drives. Removed grants expire along with the session catalog and cursors. An in-flight scope change discards the result with -32003. Restart to pick up new grants. A transient unreadable configuration can also revoke access. See [indexing](INDEXING.md) and [security](SECURITY.md).
 
-## Cognition on main
+## Cognition in v0.4.0
 
 To retain project metadata locally, close the host, enable `projectHistory`
 in settings.json and grant specific `contentRoots`. History defaults to off.
-See [storage boundaries](ARCHITECTURE.md#cognition-on-main--opt-in-project-journal).
+See [storage boundaries](ARCHITECTURE.md#cognition--opt-in-project-journal).
 Call `get_project_changes` with no arguments for a baseline. Pass its opaque
 `cursor` on subsequent calls, including across restarts. While `more` is true,
 continue with the returned cursor. Limit each page with `limit` and
