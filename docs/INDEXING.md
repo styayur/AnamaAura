@@ -10,7 +10,7 @@ protect the cache as sensitive metadata. See [Security](SECURITY.md).
 
 ## Backends
 
-In v0.3 the default drive scope is empty. Set indexedDrives in Desktop → Index or in
+Since v0.3, the default drive scope is empty. Set `indexedDrives` in Desktop → Settings → Index or in
 `%LOCALAPPDATA%\LocalContextEngine\settings.json` to allow fixed drive letters.
 Restart and rebuild with the desired backend. A path filter never grants access or restricts collection.
 Maximum default metadata entries are 1,000,000. Service scope belongs to its own account.
@@ -20,7 +20,10 @@ The session catalog scans at most 16 roots, 24 directory levels and 8,192 entrie
 at most 4,096 documents, 16 MiB of inputs and 500,000 tokens. Each document must fit
 512 KiB. Text queries recheck authorized bytes and update only changed token sets.
 Coverage reports skips, unreadable inputs, changes and truncation. Metadata scans read
-ignore rules without indexing the bodies. No production text index is serialized to disk.
+ignore rules without indexing the bodies. The session text index stays in memory. In v0.4.0, `projectHistory` can persist
+observed project metadata in a separate journal. The `sourceLocations` option
+can expose declarations in some filtered files without returning their text.
+Both options [default to off](SECURITY.md#cognition-opt-ins-in-v040).
 
 | Backend | Behavior | Limitations |
 |---|---|---|

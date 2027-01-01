@@ -66,8 +66,9 @@ Early pruning reduces transient construction memory; retained accelerator size
 did not decrease. Working set is the Windows resident-memory analogue, not a
 portable RSS/heap measurement. The retained estimate excludes the FileStore and
 other process memory. The old approximately 69 MB FileStore figure was an
-internal accounting estimate, not measured process RSS. Cargo lockfile inventory
-remains 492 packages (475 external); the optimization added no dependencies.
+internal accounting estimate, not measured process RSS. At the time of this probe, the
+Cargo lockfile listed 492 packages (475 external). The optimization added no
+dependencies.
 
 ## Reproduce and verify
 

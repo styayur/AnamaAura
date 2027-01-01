@@ -1,11 +1,13 @@
 # Retrieval experiments A/B/C/D — frozen run 2026-12-13
 
+This report records the experimental branch and the v1.0 plan at the time of the run. For the current toolset, see the [MCP guide](../../../docs/MCP.md).
+
 Model-free comparison over a frozen corpus: no vector database, no remote
 model, no network. The "semantic" signal in the hybrid variants is an exact
 cosine scan over sparse hashed character-bigram vectors.
 
 - Harness: `cargo run -p lce-benchmarks --bin retrieval_experiments`
-- Branches: builds on `feat/content-retrieval-slice` (needs `lce-content`)
+- Experiment branch: `feat/content-retrieval-slice` (needs `lce-content`)
 
 ## Variants
 

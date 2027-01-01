@@ -13,6 +13,8 @@ implementing it rather than copying an obsolete trait declaration.
 | Services | Windows service snapshots | Read-only inspection; no service-management command |
 | Windows | Top-level window snapshots | Visibility/ownership filters; not accessibility-tree or browser-tab search |
 
+With `anamaaura` on `PATH`, try these read-only queries.
+
 ```powershell
 anamaaura --providers
 anamaaura "type:app vscode"
@@ -29,4 +31,5 @@ user actions, described in [Security](SECURITY.md).
 To extend a domain, implement the existing provider boundary and register it in
 SearchService. Keep filtering/ranking/presentation responsibilities separate and
 add deterministic fixture/error tests. The repository has no provider dependency
-on another project. Full-text and semantic providers remain future extensions.
+on another project. For bounded text and symbol searches in authorized folders, use the separate
+[MCP tools](MCP.md). Semantic search is unavailable.

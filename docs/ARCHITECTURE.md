@@ -92,10 +92,10 @@ databases. Host startup, settings changes and live MCP revocations reconcile
 the retained grant. If the database is unavailable, cleanup can be delayed
 until it is accessible. Logical deletion cannot erase separate backups.
 
-~~~powershell
+```powershell
 cargo test --locked -p search-daemon journal::
 python -X utf8 scripts/journal-smoke.py target/release/anamaaura-mcp.exe
-~~~
+```
 
 ### Source parsing
 

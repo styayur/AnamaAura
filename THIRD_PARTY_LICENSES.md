@@ -17,7 +17,7 @@ from the locked Windows dependency trees and frontend packages. These include
 build dependencies conservatively. Each entry references its license text by
 digest and lists the upstream source archive or pinned license source. The
 MPL-covered project source is available at the matching tag in
-https://github.com/styayur/AnamaAura. Third-party MPL source archives are
+<https://github.com/styayur/AnamaAura>. Third-party MPL source archives are
 linked alongside their notices. WebView2 is a separately licensed Microsoft
 runtime. The desktop preview uses the installed runtime. Its notices include
 the statically linked Microsoft WebView2 loader and the NSIS installer tools.
