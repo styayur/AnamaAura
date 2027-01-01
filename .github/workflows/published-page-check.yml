@@ -1,0 +1,38 @@
+name: Published page check
+on:
+  push:
+    branches: [verify/page-24-005e32af3]
+permissions: {}
+jobs:
+  browser:
+    if: github.repository_id == '1399679894' && github.actor_id == '324560549' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - run: |
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python - <<'PYCODE'
+          from playwright.sync_api import sync_playwright,expect
+          import hashlib
+          url='https://styayur.github.io/AnamaAura/'
+          sha='005e32af31197178f540fae783208af477019e81'
+          with sync_playwright() as pw:
+           b=pw.chromium.launch()
+           for width in [1280,375]:
+            p=b.new_page(viewport=dict(width=width,height=840),locale='zh-CN')
+            r=p.goto(url+'?lang=zh-CN' if 'AnamaAura'!='AnamaAura' else url)
+            assert r.ok and hashlib.sha256(r.body()).hexdigest()=='904636f721b0b1d7113441ba5793d28a7eecf2029783bb1b5783cac302ef94f9'
+            p.locator('nav button').press('Enter')
+            expect(p.locator('html')).to_have_attribute('lang','zh')
+            expect(p.locator('#build')).to_contain_text('按 SHA256SUMS.txt 核对 ZIP')
+            p.locator('a[href="#mcp"]').click()
+            assert p.url.endswith('#mcp')
+            expect(p.locator('#mcp p[lang=zh]')).to_be_visible()
+            p.locator('nav button').click()
+            expect(p.locator('html')).to_have_attribute('lang','en')
+            assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+            print(width,sha,'PASS')
+            p.close()
+           b.close()
+          PYCODE
