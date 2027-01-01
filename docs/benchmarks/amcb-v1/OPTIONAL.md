@@ -28,6 +28,8 @@ uv pip install --only-binary :all: --python target/p2/Scripts/python.exe psutil=
 target/p2/Scripts/python.exe -X utf8 scripts/optional-retrieval.py target/optional-run.json
 ```
 
-## Decision
+## Decision at the time of the experiment
+
+For the parser and grammar choices shipped later, see [Cognition](../../ARCHITECTURE.md#source-parsing).
 
 Keep the current bounded Rust text catalog. Tree-sitter is a candidate for opt-in code structure after per-grammar review. Prefer an exact vector scan for tiny authorized collections in future experiments. Larger corpora need update, recovery, abstention, latency and disk measurements before choosing a durable vector store. Qdrant Edge and LanceDB both have Rust integration paths. The former requires a shard lifecycle, while the latter brings Arrow and table versioning. Tantivy needs a language-appropriate tokenizer and a retention policy. Rust ONNX integration still needs a supported binary distribution strategy. The upstream projects and model have separate license terms. The Python measurements grant no redistribution approval.

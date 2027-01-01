@@ -1,4 +1,6 @@
 > Historical snapshot. Claims and versions on this page are not current guidance.
+>
+> See [current architecture](../../ARCHITECTURE.md) for the provider contract and the optional project journal. The memory figures and idle CPU statements below describe the original design and do not establish current resource limits.
 
 # Architecture
 

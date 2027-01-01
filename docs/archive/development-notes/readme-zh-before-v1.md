@@ -1,4 +1,6 @@
 > Historical snapshot. Claims and versions on this page are not current guidance.
+>
+> 本页保留旧版原文。文末的 MIT 标注与所链接的 [MPL-2.0 许可](../../../LICENSE) 不符。旧版本授权见[许可沿革](../../../THIRD_PARTY_LICENSES.md)。安装请参照[现行指南](../../../README.zh-CN.md)，另见[只读 MCP 工具](../../MCP.md)及[权限说明](../../SECURITY.md)。
 
 <div align="right">
   <strong>简体中文</strong> | <a href="readme-before-v1.md">English</a>

@@ -1,4 +1,6 @@
 > Historical snapshot. Claims and versions on this page are not current guidance.
+>
+> For deployment, read the [current security guide](../../SECURITY.md). The pipe uses the identity of the process that creates it. The installer’s account may be unable to connect. WebView2 can initiate network traffic.
 
 # Security
 

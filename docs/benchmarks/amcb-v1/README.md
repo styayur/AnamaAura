@@ -2,6 +2,8 @@
 
 [Fixed retrieval policy comparison and native process check](POLICY.md)
 
+This report describes the December 20 experiments. For the later use of Tree-sitter in Cognition, see [source parsing](../../ARCHITECTURE.md#source-parsing).
+
 ## Scope and provenance
 
 The production binary in [latest.json](latest.json) was compiled from `38e72d9f036802df082fc847aed6609cc9f53eec` (binary SHA256 in that file). Windows 11 Home Chinese build 26300, AMD Ryzen 7 H 255 with Radeon 780M, 23,872,232 KiB visible RAM, KY3000-512GB SSD. Windows GNU stable Rust 1.100.1, release profile, Node 22.24.0, Python 3.15.2 and ripgrep 16.0.0. This local test is distinct from Windows MSVC installer qualification. Other workloads may be active. Each P95 below uses nearest rank and retains misses.
@@ -55,7 +57,7 @@ python scripts/amcb.py target/release/anamaaura-mcp.exe --out target/soak.json -
 
 ## Experimental retrieval
 
-[Four variants](experimental.txt) use the [frozen corpus and qrels](../../../crates/benchmarks/retrieval/). Only the first two lines containing machine-specific paths were removed. This is a nine-document, eight-query research run. BM25 and BM25 plus hashed character-bigram cosine both achieve 1.000 success@1 and 1.000 Recall@5 on non-empty qrels. Deduplication, freshness checks and a three-document, 2,000-byte budget yield 0.917 Recall@5. The hybrid returned irrelevant material on q7. All four miss q8's synonym. Character overlap is a lexical heuristic. There is no production embedding or semantic tool.
+[Four variants](experimental.txt) use the [frozen corpus and qrels](../../../crates/benchmarks/retrieval/). Only the first two lines containing machine-specific paths were removed. This is a nine-document, eight-query research run. BM25 and BM25 plus hashed character-bigram cosine both achieve 1.000 success@1 and 1.000 Recall@5 on non-empty qrels. Deduplication, freshness checks and a three-document, 2,000-byte budget yield 0.917 Recall@5. For q6, variant D excluded the deleted file but still returned three unrelated paths in this capture. The [December 13 transcript](../../../crates/benchmarks/retrieval/results.md) records an empty result for D. The hybrid returned irrelevant material on q7. All four miss q8's synonym. Character overlap is a lexical heuristic. There is no production embedding or semantic tool.
 
 ## Component decisions
 
