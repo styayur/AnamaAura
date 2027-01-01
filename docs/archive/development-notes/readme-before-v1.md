@@ -1,4 +1,6 @@
 > Historical snapshot. Claims and versions on this page are not current guidance.
+>
+> The MIT label at the end of this snapshot conflicts with the linked [MPL-2.0 license](../../../LICENSE). See the [license history](../../../THIRD_PARTY_LICENSES.md) for earlier versions. Follow the [current guide](../../../README.md) for installation, [read-only MCP tools](../../MCP.md) and [service permissions](../../SECURITY.md).
 
 <div align="right">
   <a href="readme-zh-before-v1.md">简体中文</a> | <strong>English</strong>

@@ -1,4 +1,6 @@
 > Historical snapshot. Claims and versions on this page are not current guidance.
+>
+> The v0.2.0 heading below records an earlier date. GitHub [published v0.2.0](https://github.com/styayur/AnamaAura/releases/tag/v0.2.0) on 13 October 2026. See the [current changelog](../../../CHANGELOG.md) for later changes and the [read-only MCP interface](../../MCP.md) for available tools.
 
 # Changelog
 

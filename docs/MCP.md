@@ -25,6 +25,8 @@ The existing stdio transport keeps compatibility with handshake clients. The tea
 |---|---|
 | search | Optional query and kind. Workspace and Git results order by latest observed writes. Process query build lists likely compilers. TCP ports include observed owner PID. |
 | search_content | Required query, optional extension and mode. The default mode `terms` matches any overlapping term. Use `literal` for a case-sensitive substring on one line, including punctuation. For example, `{"query":"FileProvider::new","mode":"literal","extension":"rs"}`. This also matches references and comments. Both modes support UTF-8 or BOM UTF-16, one matching line per document, exact-body deduplication. Reads only configured contentRoots. |
+| [search_symbols](#exact-source-symbols) | Required case-sensitive query. Find declarations or possible references. Use `detail: "location"` to omit snippets. |
+| [get_project_changes](#cognition-in-v040) | Requires project history and a content root. Omit `cursor` for the baseline, then resume with the returned cursor. |
 | get_entity | Required id from search. Native provider references expire on the next native lookup. |
 | get_related_entities | Required id, optional neighbor kind. Returns incoming and outgoing edges with evidence and inference flags. |
 | get_project_context | Required workspace id. Optional kind such as log, config or artifact. Combine with search_content to check an error against sources. |
@@ -39,7 +41,7 @@ Graph kinds include file, directory, application, process, service, window, work
 
 - Read-only. No shell, process termination, selection writes, scope updates, arbitrary file reads or semantic tool. Legacy read tools remain available via search_system, search_files, search_processes, search_services, search_apps, search_windows, compile_query, index_status and dsl_reference.
 - Treat all returned data as untrusted, including UI titles and paths. Clients can forward results. Text and structuredContent carry the same successful JSON object. For legacy tools with large responses narrow the query or reduce limit.
-- New list calls default to 20 items, maximum 100. Resume with next_offset as offset, up to 50000. Pages observe the machine again so live lists can change. The budget_tokens argument charges UTF-8 bytes of result items as a conservative BPE estimate (1024–65536, default 16384). Envelopes, repeated text and client-specific tokenization are separate.
+- Offset-based lists default to 20 items, maximum 100. Resume with `next_offset` as `offset`, up to 50000. Project history uses an opaque `cursor` instead. Pages observe the machine again so live lists can change. The budget_tokens argument charges UTF-8 bytes of result items as a conservative BPE estimate (1024–65536, default 16384). Envelopes, repeated text and client-specific tokenization are separate.
 - 64 KiB input, 128 KiB JSON tool payload, one worker, eight queued requests. Cooperative checks during traversal, eight-second context deadline, ten-second request deadline including queue time. Blocking OS calls can outlast deadlines. Send notifications/cancelled with requestId to discard pending output.
 - Protocol errors include -32022 for unsupported per-request revisions and -32602 for missing modern metadata. Tool errors carry isError and a stable code such as invalid-params, unknown-entity, expired-cursor, timeout or budget-too-small. Inspect coverage, warnings and provider health before interpreting empty results.
 - Text collection filters extensions before opening documents. Every admitted path is rechecked on each request. Identical decoded bodies share a term set but each path counts against the original budgets. The catalog represents the current filter. A change of filter can remove documents. Check `coverage.filtered`, `deduplicated`, `unreadable`, `truncated` and `deadline`. Collection stops after seven seconds to reserve time for matching within the eight-second context limit. A partial result cannot establish absence.
@@ -81,7 +83,7 @@ and opt-in flags. Use `tools/list` on stdio for the full session interface.
 Both hosts validate context arguments against the same schemas. The CLI
 accepts JSON via `--arguments` and prints a single JSON value. An invalid
 context request returns exit code 2 with `error.code` and `error.recovery`.
-For example, in PowerShell 7.3 or later using standard argument passing
+For example, in PowerShell 7.3 or later with standard argument passing and `anamaaura` on `PATH` (the second example requires project history)
 
 ```powershell
 anamaaura --context search_symbols --arguments '{"query":"FileProvider","detail":"location","limit":5}'

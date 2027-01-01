@@ -38,14 +38,21 @@ than a syntax error.
 | `sort`     | `relevance`, `name`, `path`, `modified`, `created`, `size`, `pid`, `memory` × `-asc`/`-desc` | explicit order   |
 | `limit`    | `1`–`2000`                                                          | maximum results                             |
 
+Numeric `limit` values are clamped to 1–2,000. The reserved keys `exact` and
+`fuzzy` are accepted but do not change the match mode.
+
 ### Time operators
 
 | spelling           | meaning                            |
 |--------------------|------------------------------------|
-| `modified:<24h`    | newer than 24 hours ago            |
+| `modified:<24h`    | within the past 24 hours, including the cutoff            |
 | `modified:>7d`     | older than 7 days ago              |
-| `modified:>=2024-01-01` | on or after an absolute date  |
-| `modified:<=2024-01-01` | on or before an absolute date |
+| `modified:>=2024-01-01` | at or after 00:00 UTC on January 1  |
+| `modified:<=2024-01-01` | at or before 00:00 UTC on January 1 |
+
+An absolute date means midnight UTC. An upper bound of `<=2024-01-01`
+excludes the rest of January 1. Relative durations count back from the time
+of the query. Even `yesterday` and `昨天` use a rolling 24-hour window.
 
 Durations accept `s`, `m`, `h`, `d` and `w`. Sizes accept `b`, `kb`, `mb`, `gb`
 and `tb`.
@@ -93,5 +100,5 @@ DSL, the stage that produced it and the rules that fired.
 
 Text matching itself requires every query token to match, against the entity
 name first and then against its path. That is why
-`type:file ext:rs modified:<24h` matches nothing when no Rust file changed today
-rather than quietly dropping the predicate.
+`type:file ext:rs modified:<24h` returns no matches if no Rust file changed
+in the past 24 hours.

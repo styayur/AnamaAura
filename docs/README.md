@@ -13,5 +13,6 @@ Start with the [project overview](../README.md) or [简体中文](../README.zh-C
 | [Security](SECURITY.md) | What can leave the process or cross a permission boundary? |
 | [MCP](MCP.md) | How can a local client query the engine? |
 | [Development](DEVELOPMENT.md) | How do I build, test and contribute? |
-| [Roadmap](ROADMAP.md) | What is Stable, Experimental or Future? |
+| [Roadmap](ROADMAP.md) | What is planned after Cognition? |
 | [Release preparation](RELEASE_PREPARATION.md) | How do I migrate and verify a release? |
+| [Archive](archive/README.md) | Where are earlier guides, raw measurements and delivery records? |

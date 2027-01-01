@@ -24,9 +24,9 @@ The supported rollback requires rendering with prepared settings on both launche
 
 Record exact commit, hardware, Windows build, compiler and raw results. Require protected main CI, native Windows install and upgrade from published v0.2, rendering and uninstall, service and ACL checks across accounts, volume recovery, 24-hour stability, security and notice review, and reproducible benchmark evidence. Keep all failed cases. A test using a legacy JSON fixture only proves settings compatibility.
 
-Dispatch [Release Windows build](../.github/workflows/release.yml) from the exact green main commit with version v0.4.0. It creates an Actions artifact without publishing a release. Verify its digest, then qualify the extracted bytes including at least 86,400 continuous seconds with no sampling gap over 90 seconds. Do not splice runs. Create the annotated tag on that same commit only after all pre-publication gates pass. The tag message must contain a line of the form `AnamaAura artifact <numeric-id> sha256:<lowercase-hex>`. The workflow checks the source, workflow, run, artifact digest and both checksum lists before promoting those exact bytes.
+For a new release, use an unused `vX.Y.Z` tag matching the Rust workspace and desktop versions. The workflow rejects existing tags, including `v0.4.0`. Dispatch [Release Windows build](../.github/workflows/release.yml) from the exact main commit that passed CI. It creates an Actions artifact without publishing a release. Verify its digest, then qualify the extracted bytes including at least 86,400 continuous seconds with no sampling gap over 90 seconds. Do not splice runs. Create the annotated tag on that same commit only after all pre-publication gates pass. The tag message must contain a line of the form `AnamaAura artifact <numeric-id> sha256:<lowercase-hex>`. The workflow checks the source, workflow, run, artifact digest and both checksum lists before promoting those exact bytes.
 
-The stable release contains `anamaaura-windows-x64-v0.4.0.zip` and SHA256SUMS.txt. The separate desktop-v0.4.0-preview.1 release contains `anamaaura-desktop-v0.4.0-setup.exe` and its own SHA256SUMS.txt. The preview requires an installed WebView2 runtime. Verify both sets by anonymous download, repeat the smoke tests and check Latest. Never replace a published artifact.
+For v0.4.0, the stable release contains `anamaaura-windows-x64-v0.4.0.zip` and SHA256SUMS.txt. The separate desktop-v0.4.0-preview.1 release contains `anamaaura-desktop-v0.4.0-setup.exe` and its own SHA256SUMS.txt. The preview requires an installed WebView2 runtime. Verify both sets by anonymous download, repeat the smoke tests and check Latest. Never replace a published artifact.
 
 ## Published verification
 
@@ -42,7 +42,6 @@ The packaged MCP host ran 66,933 seconds with 1,116 samples, zero failures and a
 | anamaaura-desktop-v0.4.0-setup.exe | `b5281b4e5a2dfa3f9c3e9c2c0f1496d9acc62e10bad450e118f37f989dd3e51d` |
 
 ### v0.3.0 Anamorphosis
-
 
 Source [741fc658ac1b](https://github.com/styayur/AnamaAura/commit/741fc658ac1b69c9480676a6f0a05fc02706b508) · [CI](https://github.com/styayur/AnamaAura/actions/runs/52133692931) · [Windows build](https://github.com/styayur/AnamaAura/actions/runs/52134694236)
 

@@ -1,4 +1,6 @@
 > Historical snapshot. Claims and versions on this page are not current guidance.
+>
+> The [current benchmark guide](../../BENCHMARKS.md) separates the FileStore estimate from process memory. The 125 MB figure below is an extrapolation. The prefix and extension comparisons reused a different query as their baseline.
 
 # Benchmarks
 

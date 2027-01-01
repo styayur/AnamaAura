@@ -28,11 +28,12 @@ Small refactors, focused dependency replacements, tests and documentation improv
 Use observed commands only:
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
 npm ci --prefix apps/desktop
 npm run build --prefix apps/desktop
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace
+cargo build --release --locked
 ```
 
 - Rust workspace commands are only valid where the relevant targets exist.
@@ -40,6 +41,7 @@ npm run build --prefix apps/desktop
 Authoritative CI entrypoints:
 
 - `.github/workflows/ci.yml` — CI
+- `.github/workflows/glib-security.yml` — GLib backport verification
 - `.github/workflows/release.yml` — Release Windows build
 
 Platform-specific, real-device, signing, paid-provider and Windows-native tests must run on their appropriate runners. A Linux Codespace result is not evidence for those tests.
