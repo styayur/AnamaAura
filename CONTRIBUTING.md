@@ -28,8 +28,7 @@ npm run tauri:dev
 ```
 
 You need the MSVC toolchain (Visual Studio Build Tools with "Desktop development
-with C++") plus Node 22 (the CI version). The desktop shell also needs WebView2, which
-ships with Windows 11 and is installed by the NSIS bundle otherwise.
+with C++") plus Node 22 (the CI version). Install the WebView2 Runtime before starting the desktop shell if it is missing.
 
 ## Before you open a pull request
 
@@ -76,4 +75,4 @@ belongs in the bundle; nothing is hard-coded in a component.
 ## Commit messages
 
 Conventional commits, please: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`,
-`chore:`. The release workflow generates its notes from them.
+`chore:`. The release workflow uses GitHub-generated notes. Give your pull request a title that describes the change.
